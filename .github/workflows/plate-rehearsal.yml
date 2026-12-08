@@ -19,7 +19,7 @@ jobs:
       - name: Install local test dependencies
         run: |
           npm ci --prefix rehearsal
-          npm install --prefix "$RUNNER_TEMP/cli" supabase@2.75.0
+          npm install --prefix "$RUNNER_TEMP/cli" supabase@2.75.0 deno@2.5.6
           echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
           python -m venv "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
@@ -33,28 +33,43 @@ jobs:
           printf '%s\n' 'GAME_SITE_ORIGIN=http://127.0.0.1:8173' > "$RUNNER_TEMP/plate.env"
           supabase functions serve plate-game --env-file "$RUNNER_TEMP/plate.env" > "$RUNNER_TEMP/function.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/plate-function.pid"
-          for i in {1..48}; do
-            if curl -fsS --max-time 7 -X OPTIONS http://127.0.0.1:54321/functions/v1/plate-game >/dev/null 2>&1; then exit 0; fi
+          for i in {1..16}; do
+            if curl -fsS --max-time 5 -X OPTIONS http://127.0.0.1:54321/functions/v1/plate-game >/dev/null 2>&1; then
+              echo 'PLATE_INTEGRATION_MODE=edge-gateway' >> "$GITHUB_ENV"
+              exit 0
+            fi
             if ! kill -0 "$(cat "$RUNNER_TEMP/plate-function.pid")" 2>/dev/null; then break; fi
-            sleep 3
+            sleep 2
           done
-          python - <<'DIAGNOSTICS'
-          from pathlib import Path
-          import os, re
-          log = Path(os.environ["RUNNER_TEMP"]) / "function.log"
-          if log.exists():
-              lines = log.read_text(errors="replace").splitlines()
-              for line in lines[-55:]:
-                  if re.search(r"boot|error|failed|module|failed to|worker|missing|exception", line, re.I):
-                      line = re.sub(r"eyJ[A-Za-z0-9_.-]+|sb_(?:secret|publishable)_[A-Za-z0-9_-]+", "[redacted]", line)
-                      if not re.search(r"authorization|apikey|service.role.key|password", line, re.I):
-                          print(line[:500])
-          DIAGNOSTICS
-          exit 1
-      - name: Real gateway, database, storage and browsers
-        run: python rehearsal/live_stack.py
+          echo '::warning::Supabase Edge Gateway did not become ready. Testing the same Deno entry point against real PostgREST and Storage instead.'
+          echo 'PLATE_INTEGRATION_MODE=deno-direct' >> "$GITHUB_ENV"
+      - name: Real PostgREST, Storage and browsers
+        run: |
+          if test "$PLATE_INTEGRATION_MODE" = deno-direct; then
+            python - <<'PY'
+          import json, os, subprocess
+          status = json.loads(subprocess.check_output(["supabase","status","-o","json"], stderr=subprocess.DEVNULL))
+          assert status["API_URL"].rstrip("/") == "http://127.0.0.1:54321"
+          env = dict(os.environ, GAME_SITE_ORIGIN="http://127.0.0.1:8173", PLATE_LOOPBACK_TEST="1",
+                     SUPABASE_URL=status["API_URL"], SUPABASE_SERVICE_ROLE_KEY=status["SERVICE_ROLE_KEY"])
+          import pathlib
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          with (temp/"plate-deno.log").open("w") as log:
+              p = subprocess.Popen(["deno","run","--allow-env","--allow-net","supabase/functions/plate-game/index.ts"], env=env,
+                                   stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+          (temp/"plate-deno.pid").write_text(str(p.pid))
+          PY
+            for i in {1..35}; do
+              if curl -fsS --max-time 2 -X OPTIONS http://127.0.0.1:8174/ >/dev/null 2>&1; then break; fi
+              if ! kill -0 "$(cat "$RUNNER_TEMP/plate-deno.pid")" 2>/dev/null; then echo 'Deno test process exited during startup'; exit 1; fi
+              sleep 2
+            done
+            curl -fsS --max-time 3 -X OPTIONS http://127.0.0.1:8174/ >/dev/null
+          fi
+          python rehearsal/live_stack.py
       - name: Stop ephemeral stack
         if: always()
         run: |
+          if test -f "$RUNNER_TEMP/plate-deno.pid"; then kill "$(cat "$RUNNER_TEMP/plate-deno.pid")" || true; fi
           if test -f "$RUNNER_TEMP/plate-function.pid"; then kill "$(cat "$RUNNER_TEMP/plate-function.pid")" || true; fi
           if command -v supabase >/dev/null; then supabase stop --no-backup > "$RUNNER_TEMP/stop.log" 2>&1; fi

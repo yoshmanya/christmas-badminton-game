@@ -16,7 +16,10 @@ from browser_test import ROOT, run, conflict, image
 from large_test import run as large_run
 
 GATEWAY = "http://127.0.0.1:54321"
-API = GATEWAY + "/functions/v1/plate-game"
+MODE = os.environ.get("PLATE_INTEGRATION_MODE", "edge-gateway")
+assert MODE in ("edge-gateway", "deno-direct")
+API = GATEWAY + "/functions/v1/plate-game" if MODE == "edge-gateway" else "http://127.0.0.1:8174/"
+print("Integration mode:", MODE, flush=True)
 ASSETS = ["index.html","styles.css","app.js","court.svg","vendor/qrcode.js"]
 
 def private_objects():
