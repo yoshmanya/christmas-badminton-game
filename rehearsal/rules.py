@@ -28,6 +28,6 @@ def evaluate(price, guesses, owner, remaining_owners, unawarded):
         p for p in values if p in unawarded and
         can_finish(remaining_owners, set(unawarded) - {p})
     }
-    distances = {p: abs(values[p] - price) for p in feasible}
+    distances = {p: abs(values[p] - price) for p in values if p in unawarded}
     closest = sorted(p for p in distances if distances[p] == min(distances.values()))
     return average, closest, feasible

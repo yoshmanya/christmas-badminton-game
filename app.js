@@ -1,3 +1,6 @@
+const endpoint=window.PLATE_API || "/api";
+const eventLabel=window.PLATE_RELEASE===true?"活動":"彩排";
+const invite=new URL(location.href).searchParams.get("room");
 const roomInput = document.querySelector("#room-code");
 const card = document.querySelector(".entry-card");
 const hint = document.querySelector("#entry-hint");
@@ -16,12 +19,18 @@ function el(tag, text, parent=card) {
   return node;
 }
 async function api(action, extra={}) {
-  if (busy) return;
+  const targetRound=state?.round?.id;
+  if(action==="view" && busy)return;
+  while(busy)await new Promise(resolve=>setTimeout(resolve,25));
   busy = true;
   try {
-    const res = await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:state?.room || roomInput.value.trim().toUpperCase(),round_id:state?.round?.id,action,...extra})});
+    const headers={"Content-Type":"application/json"};
+    if(window.PLATE_API && sessionStorage.plateSession)headers["x-game-session"]=sessionStorage.plateSession;
+    const res = await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({room:state?.room || roomInput.value.trim().toUpperCase(),known_revision:action==="view"?state?.revision:undefined,round_id:targetRound,action,...extra})});
     const data = await res.json();
     if (!res.ok) throw Error(data.error);
+    if(data.unchanged){statusLine.textContent="";return;}
+    if(data.session){sessionStorage.plateSession=data.session;delete data.session;}
     state = data;
     sessionStorage.room = data.room;
     statusLine.textContent = "";
@@ -41,7 +50,7 @@ function input(label,type) {
   const wrap=el("label",label);
   const node=el("input","",wrap);
   node.type=type;
-  if(type==="file") node.accept="image/jpeg,image/png,image/webp";
+  if(type==="file") node.accept="image/jpeg,image/png";
   return node;
 }
 function photo(file) {
@@ -56,14 +65,23 @@ function photo(file) {
 const nameField=input("玩家名字","text");
 document.querySelector("#join-btn").onclick=()=>api("join",{name:nameField.value});
 host.onclick=()=>api("create");
-hint.textContent="隔離彩排・輸入代碼加入";
+hint.textContent=eventLabel+"・輸入代碼加入";
+let formKey="";
 function render(){
+  const key=[state.room,state.who,state.round?.id,state.round?.stage].join("/");
+  const fields=new Map();
+  if(key===formKey)for(const label of card.querySelectorAll("label")){
+    const field=label.querySelector("input");
+    if(field)fields.set(label.firstChild.textContent,{field,focus:document.activeElement===field});
+  }
+  formKey=key;
+  document.body.classList.add("in-game");
   card.replaceChildren();
   const {who,players,round:r,room}=state;
   const isHost=who==="host";
   const name=id=>players[id]?.name || id;
   el("h2",isHost?"主持平板":"玩家・"+name(who));
-  el("p","彩排房號 "+room+"　"+(state.paused?"已暫停":"進行中"));
+  el("p",eventLabel+"房號 "+room+"　"+(state.paused?"已暫停":"進行中"));
   button(sound?"音效開啟":"音效關閉",()=>{
     sound=!sound;
     if(sound){const ctx=new AudioContext(),osc=ctx.createOscillator(),gain=ctx.createGain();gain.gain.value=.05;osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.12);osc.onended=()=>ctx.close();}
@@ -72,15 +90,24 @@ function render(){
   if(isHost){
     button(state.paused?"繼續":"暫停",()=>api(state.paused?"resume":"pause"));
     if(!r) button(state.open?"關閉登記":"開放登記",()=>api(state.open?"close":"open"));
-    const qr=el("img",""); qr.src="/join-qr?room="+room; qr.alt="本機彩排加入碼"; qr.style.maxWidth="10rem";
-    el("p","本機彩排加入連結 "+location.origin+"/?room="+room);
+    const link=new URL(location.pathname,location.origin);
+    link.searchParams.set("room",room);
+    const qr=el("img","");qr.alt=eventLabel+"加入碼";qr.className="join-qr";
+    if(window.qrcode){
+      const code=qrcode(0,"M");code.addData(link.href);code.make();qr.src=code.createDataURL(5,20);
+    }else qr.src="/join-qr?room="+room;
+    const inviteLink=el("a","開啟玩家加入頁");inviteLink.href=link.href;
+    el("p","掃碼後輸入玩家名字。");
   }
   if(!r && !isHost && state.open){
+    if(players[who]?.ready)el("p","禮物已登記，可在開局前重新送出修正。");
     const price=input("實付金額","number"),gift=input("禮物照片","file"),proof=input("私人購買證明","file");
     button("登記禮物",async()=>api("gift",{price:price.value===""?null:Number(price.value),photo:await photo(gift.files[0]),proof:await photo(proof.files[0])}));
   }
   if(isHost && (!r || r.stage===3)){
-    for(const [id,p] of Object.entries(players)) {
+    for(const {id,risky} of state.order || Object.keys(players).map(id=>({id}))) {
+      const p=players[id];
+      if(risky)el("p",p.name+" 的禮物可能留下自己配自己的末局，可先選其他禮物。");
       if(!state.awards[id])button((p.ready?"選禮物・":"待登記・")+p.name,()=>api("start",{id}));
     }
   }
@@ -106,6 +133,7 @@ function render(){
     if(r.stage>=2){
       for(const [id,v] of Object.entries(r.guesses))el("p",name(id)+" 猜 "+v+" 元");
       el("p",r.closest.length>1?"猜拳決勝・"+r.closest.map(name).join("、"):r.closest.length?"最接近・"+name(r.closest[0]):"沒有符合資格且能完成剩餘配對的人選");
+      if(r.blocked?.length)el("p","配對衝突："+r.blocked.map(name).join("、")+" 仍是最接近的合格者。頒給此人會留下只能領自己禮物的玩家。主持人可暫略此回合換順序，或明確手動指定其他合格者。");
       if(r.duel && !r.winner) {
         if(r.duel.victor)el("p","猜拳勝出・"+name(r.duel.victor));
         else {
@@ -115,10 +143,16 @@ function render(){
         }
       }
       if(r.stage===2 && r.winner) { el("h3","得獎者・"+name(r.winner)); if(isHost){button("揭曉平均與盤子王",()=>api("average"));button("撤銷本回合結算",()=>api("undo"));} }
-      if(isHost && r.stage===2 && !r.winner) for(const id of r.feasible)button("確認得獎・"+name(id),()=>api("award",{id}));
+      if(isHost && r.stage===2 && !r.winner) for(const id of r.feasible){
+        const manual=!r.closest.includes(id) || (r.duel && r.duel.victor!==id);
+        button((manual?"手動指定・":"確認得獎・")+name(id),()=>{
+          if(!manual || confirm("確定由主持人手動指定 "+name(id)+" 得獎？"))return api("award",{id,manual:!!manual});
+        });
+      }
     }
     if(r.stage===3){
       el("h3","得獎者・"+name(r.winner));const result=el("h3","平均 "+r.average+" 元・"+(r.king?"盤子王":"安全"));result.className="reveal-result";
+      if(r.king){const art=el("img","");art.src="court.svg";art.alt="仔仔戴上淺粉紅龍鳳盤";art.className="winner-art";}
       if(isHost)button("撤銷本回合結算",()=>api("undo"));
       if(who===r.owner){
         const file=input("另選已遮蔽收據","file");
@@ -129,10 +163,14 @@ function render(){
   }
   if(isHost){
     const details=el("details","");el("summary","操作紀錄",details);
-    for(const l of state.log)el("p",(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"揭曉猜價",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action]),details);
+    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"揭曉猜價",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
+  }
+  for(const label of card.querySelectorAll("label")){
+    const previous=fields.get(label.firstChild.textContent);
+    if(previous){const current=label.querySelector("input");if(current.type==="file")current.files=previous.field.files;else current.value=previous.field.value;if(previous.focus)current.focus({preventScroll:true});}
   }
 }
-if(sessionStorage.room)api("view");
+if(sessionStorage.room && (!invite || invite===sessionStorage.room))api("view");
 setInterval(()=>{if(state && !document.hidden)api("view");},1500);
 window.addEventListener("offline",()=>{statusLine.textContent="已離線，請連線後重送";});
 window.addEventListener("online",()=>api("view"));

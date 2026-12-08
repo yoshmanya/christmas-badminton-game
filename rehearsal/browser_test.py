@@ -12,7 +12,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-URL = "http://127.0.0.1:8173"
+URL = "http://127.0.0.1:8173/christmas-badminton-game/"
 
 
 def image(color):
@@ -35,7 +35,7 @@ def run(browser, include_high):
     host.get_by_text("主持平板",exact=True).wait_for()
     room = host.evaluate("()=>sessionStorage.room")
     def request(page, action, **extra):
-        return page.evaluate("""async b=>{const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return [res.status,await res.json()] }""",dict(room=room,action=action,**extra))
+        return page.evaluate("""async b=>{const res=await fetch('/functions/v1/plate-game',{method:'POST',headers:{'Content-Type':'application/json','x-game-session':sessionStorage.plateSession},body:JSON.stringify(b)});return [res.status,await res.json()] }""",dict(room=room,action=action,**extra))
     def state(page):
         code, data = request(page,"view")
         assert code == 200, data
@@ -47,6 +47,13 @@ def run(browser, include_high):
         page.locator("#room-code").fill(room)
         page.get_by_label("玩家名字").fill(name)
         page.locator("#join-btn").click()
+        page.get_by_label("私人購買證明").wait_for()
+        if not players:
+            for width,height in [(360,800),(390,844),(768,1024),(1024,844)]:
+                page.set_viewport_size(dict(width=width,height=height))
+                assert page.get_by_label("私人購買證明").is_visible()
+                assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth")
+            page.set_viewport_size(dict(width=390,height=844))
         page.get_by_label("實付金額").fill("500")
         for label,color in [("禮物照片","green"),("私人購買證明","red")]:
             page.get_by_label(label).set_input_files(dict(name="合成.png",mimeType="image/png",buffer=image(color)))
@@ -58,7 +65,13 @@ def run(browser, include_high):
     def start(i):
         assert request(host,"start",id=ids[i])[0] == 200
         return state(host)["round"]["id"]
-    assert host.locator('img[alt="本機彩排加入碼"]').evaluate("img=>img.complete && img.naturalWidth>0")
+    assert host.locator('img[alt="彩排加入碼"]').evaluate("img=>img.complete && img.naturalWidth>0")
+    host.add_script_tag(path=str(ROOT/"rehearsal/node_modules/jsqr/dist/jsQR.js"))
+    decoded=host.evaluate("""()=>{const img=document.querySelector('.join-qr'),c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data}""")
+    assert decoded==URL+"?room="+room
+    for width,height in [(360,800),(390,844),(768,1024),(1024,844)]:
+        host.set_viewport_size(dict(width=width,height=height))
+        assert host.evaluate("()=>document.documentElement.scrollWidth<=innerWidth"),width
     assert request(host,"pause")[0] == 200
     assert request(host,"start",id=ids[3])[0] == 400
     assert request(host,"resume")[0] == 200
@@ -79,11 +92,13 @@ def run(browser, include_high):
         assert not {"price","guesses","receipt","original","average"} & r.keys()
     host.reload()
     host.get_by_text("結束猜價並揭曉實付",exact=True).click()
+    host.wait_for_function("()=>state?.round?.stage===1")
     for page in [host,*players]:
         r = state(page)["round"]
         assert r["price"] == 500 and "guesses" not in r and "average" not in r
     assert act(host,"correct",price=500)[0] == 200
     host.get_by_text("揭曉猜價",exact=True).click()
+    host.wait_for_function("()=>state?.round?.stage===2")
     r = state(host)["round"]
     assert set(r["closest"]) == set(ids[2:4]) and "average" not in r
     assert act(players[2],"rps",turn=1,hand="布")[0] == 200
@@ -92,6 +107,7 @@ def run(browser, include_high):
     assert state(host)["round"]["duel"]["victor"] == ids[2]
     assert act(host,"award",id=ids[1])[0] == 400
     host.get_by_text("確認得獎・小林",exact=True).click()
+    host.wait_for_function("()=>!!state?.round?.winner")
     assert act(host,"award",id=ids[2])[0] == 400
     host.get_by_text("揭曉平均與盤子王",exact=True).click()
     host.get_by_text("撤銷本回合結算",exact=True).wait_for()
@@ -123,11 +139,61 @@ def run(browser, include_high):
     print("PASS", "平均550・盤子王" if include_high else "平均500・安全","五份禮物均完成", flush=True)
 
 
+def conflict(browser):
+    contexts=[browser.new_context() for _ in range(4)]
+    pages=[c.new_page() for c in contexts]
+    for page in pages: page.goto(URL)
+    host,a,b,c=pages
+    def call(page,action,**args):
+        return page.evaluate("""async ([action,args])=>{const res=await fetch(PLATE_API,{method:'POST',headers:{'content-type':'application/json','x-game-session':sessionStorage.plateSession||''},body:JSON.stringify({action,...args})});const data=await res.json();if(data.session){sessionStorage.plateSession=data.session;sessionStorage.room=data.room;}return [res.status,data]}""",[action,args])
+    _,game=call(host,"create")
+    room=game["room"]
+    def ok(page,action,**args):
+        code,data=call(page,action,room=room,**args)
+        assert code==200,(action,data)
+        return data
+    ids=[]
+    for page,name in zip([a,b,c],["甲","乙","丙"]):
+        ids.append(ok(page,"join",name=name)["who"])
+        ok(page,"gift",price=500,proof=base64.b64encode(image("red")).decode(),photo=base64.b64encode(image("green")).decode())
+    first=ok(host,"start",id=ids[0])["round"]["id"]
+    ok(b,"guess",round_id=first,price=500)
+    for action in ["price","guesses","award","average"]:
+        ok(host,action,round_id=first,id=ids[1])
+    plan=ok(host,"view")["order"]
+    assert plan[0]["id"]==ids[2] and plan[0]["risky"]==0
+    second=ok(host,"start",id=ids[1])["round"]["id"]
+    ok(a,"guess",round_id=second,price=500)
+    ok(c,"guess",round_id=second,price=550)
+    ok(host,"price",round_id=second)
+    r=ok(host,"guesses",round_id=second)["round"]
+    assert r["closest"]==[ids[0]] and r["blocked"]==[ids[0]] and r["feasible"]==[ids[2]]
+    assert call(host,"award",room=room,round_id=second,id=ids[2])[0]==400
+    host.reload()
+    host.get_by_text("配對衝突：",exact=False).wait_for()
+    assert host.get_by_text("手動指定・丙",exact=True).is_visible()
+    host.get_by_text("暫略這份禮物",exact=True).click()
+    host.get_by_text("選禮物・丙",exact=True).wait_for()
+    assert ok(host,"view")["awards"]=={ids[0]:ids[1]}
+    restored=ok(host,"start",id=ids[1])["round"]
+    assert restored["guesses"]=={ids[0]:500,ids[2]:550} and restored["blocked"]==[ids[0]]
+    manual=ok(host,"award",id=ids[2],manual=True,round_id=restored["id"])
+    assert manual["log"][-1]["manual"] and manual["awards"][ids[1]]==ids[2]
+    for ctx in contexts:ctx.close()
+    print("PASS 衝突保留最近者、建議順序、禁止默選次近者、暫略不頒獎",flush=True)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
-        proc = subprocess.Popen([sys.executable,str(ROOT/"rehearsal/server.py"),"--database",folder+"/test.db","--port","8173"],stderr=None)
+        pgdir=os.environ.get("PG_BIN")
+        if pgdir:
+            cluster=folder+"/native"
+            subprocess.run([pgdir+"/initdb","-D",cluster,"--no-locale","-U","plate_test","-A","trust"],check=True,stdout=subprocess.DEVNULL)
+            subprocess.run([pgdir+"/pg_ctl","-D",cluster,"-l",cluster+"/test.log","-o","-h 127.0.0.1 -p 55439 -c unix_socket_directories=''","-w","start"],check=True)
+            os.environ["PLATE_NATIVE_TEST"]="1"
+        proc = subprocess.Popen(["node",str(ROOT/"rehearsal/integration.mjs"),"8173",folder])
         try:
-            for _ in range(100):
+            for _ in range(1600):
                 if proc.poll() is not None: raise RuntimeError("彩排服務啟動失敗")
                 try:
                     with urlopen(URL): break
@@ -136,7 +202,14 @@ if __name__ == "__main__":
                 browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),args=["--no-sandbox"])
                 run(browser,True)
                 run(browser,False)
+                conflict(browser)
                 browser.close()
+                originals=list((Path(folder)/"private").glob("*/*/original/*"))
+                assert len(originals)==13 and all(p.read_bytes()==image("red") for p in originals)
+                print("PASS 13 份合成原始證明私密保存、QR 解碼與四種視窗尺寸",flush=True)
+            if os.environ.get("PLATE_16")=="1":
+                subprocess.run([sys.executable,str(ROOT/"rehearsal/large_test.py")],check=True)
         finally:
             proc.terminate()
             proc.wait()
+            if pgdir: subprocess.run([pgdir+"/pg_ctl","-D",cluster,"-m","fast","stop"],check=True)

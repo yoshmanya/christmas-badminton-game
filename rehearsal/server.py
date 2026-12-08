@@ -20,7 +20,7 @@ from PIL import Image, ImageOps
 from rules import evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = {"/":"index.html", "/styles.css":"styles.css", "/app.js":"app.js", "/court.svg":"court.svg"}
+ASSETS = {"/":"index.html", "/styles.css":"styles.css", "/app.js":"app.js", "/court.svg":"court.svg", "/vendor/qrcode.js":"vendor/qrcode.js", "/game-config.js":"game-config.js"}
 
 
 def require(ok, message):
@@ -63,7 +63,7 @@ def view(g, who):
         if r["stage"] >= 1:
             public["price"] = gift["price"]
         if r["stage"] >= 2:
-            public.update(guesses=r["guesses"], closest=r["closest"], feasible=r["feasible"], winner=r.get("winner"))
+            public.update(guesses=r["guesses"], closest=r["closest"], feasible=r["feasible"], blocked=[p for p in r["closest"] if p not in r["feasible"]], winner=r.get("winner"))
         if r["stage"] == 2 and r.get("duel"):
             duel = r["duel"]
             public["duel"] = dict(players=duel["players"], turn=duel["turn"],
@@ -135,6 +135,8 @@ def mutate(g, who, b):
             elif a == "award":
                 p = b["id"]
                 require(host and stage == 2 and not r.get("winner") and p in r["feasible"],"得獎資格或剩餘配對不成立")
+                duel = r.get("duel")
+                require(b.get("manual") is True or (p in r["closest"] and (not duel or duel.get("victor") == p)), "請明確確認手動指定")
                 r.update(winner=p)
                 g["awards"][r["owner"]] = p
             elif a == "average":

@@ -1,0 +1,46 @@
+# 整合驗證與上線條件
+
+## 此分支交付
+
+- 現有專案可新增 `plate-game` Function、專用 schema、兩個僅供服務角色使用的 RPC 和一個私有 bucket。為避免覆寫 v7 房間，新的房間由新介面管理。既有九張表和 christmas-game-api v7 不需改動，兩版的房號及憑證不互通。
+- Function 核對每次操作的玩家或主持憑證與回合，並依角色、揭曉階段明列回傳欄位。瀏覽器只保存自己的隨機工作階段憑證，資料庫只保存雜湊。房號及 QR 都不含身分憑證。
+- 每次修改以版本條件完成單一 PostgreSQL 交易。競爭寫入會重新載入、重新驗證資格再嘗試。第二次頒獎會被拒絕。相同版本的輪詢只回傳未變更狀態。
+- 原始購買證明在登記時以原位元組寫入私有 Storage，圖片位置由 Function 產生。圖片路徑分為禮物照、原件、遮蔽版。瀏覽器不能自行列舉或讀寫此 bucket。房間回應僅能讀取當局禮物照，以及第三階段且主人明確確認的遮蔽版。供顯示的影像會重新編碼移除原始檔案附帶的中繼資料。使用者仍需自行遮蔽圖中文字。
+- 上傳與資料庫提交分屬兩個服務。若中途失敗，未引用檔案留在私有 bucket。正式活動需先定義保留期限、孤立物件清理及活動後刪除流程。
+
+## 重現命令
+
+需 Node、Python、Pillow、Playwright、Chromium。Deno 和 PostgreSQL 工具目錄為選配；下列完整模式使用兩者。測試會建立、啟動及關閉自己的暫存 PostgreSQL，不接受遠端資料庫網址。完整 16 人測試使用額外的 Chromium 工作階段。
+
+```sh
+npm ci --prefix rehearsal
+python -m pip install Pillow playwright
+PLATE_16=1 DENO_BIN=/tmp/plate-deno/node_modules/deno/deno \
+  PG_BIN=/tmp/plate-postgres/pgserver/pginstall/bin \
+  CHROMIUM_PATH=/tmp/chromium python rehearsal/browser_test.py
+```
+
+移除 DENO_BIN 和 PG_BIN 會改用 Node 載入同一個 handler 與 PGlite。原生模式實際執行分支內 index.ts、PostgreSQL 16.2 及兩份 migration。HTTP 路徑、授權標頭及 request/response 走本機替代的 PostgREST 和 Storage HTTP 服務；Storage metadata fixture 僅重建測試所需欄位和角色。
+
+## 實際驗證
+
+| 情境 | 結果 |
+| --- | --- |
+| 平板 + 5 玩家，各自 Chromium 工作階段 | 已得獎者猜 500 仍計入平均。實付 500，480 與 520 猜拳。有 700 時平均 550 判盤子王，無 700 時平均 500 安全。兩場均分完五份。 |
+| 平板 + 16 玩家，各自獨立 Chromium 工作階段 | 以畫面開房和加入，並從各分頁併發送出 HTTP 操作。16/16 登記，240/240 猜價，272/272 高峰同步讀取，斷線重連 1/1，16 個不同得獎者。16/16 重送頒獎遭拒，重複頒獎 0，非預期失敗 0。 |
+| 末局衝突 | 保留最近者名單，呈現可行回合順序，拒絕默選次近者。主持可暫略回合或明確手動指定。 |
+| 資料保護 | 不同角色三階段欄位、原件無公開讀取路徑、拒絕同一原件作為遮蔽版、主人同意後顯示、撤銷後移除。13 份合成原始證明核對上傳位元組。 |
+| 原生 SQL | 一般角色無法呼叫私有 RPC。Storage 的限制政策在測試用寬鬆政策同時存在時仍阻擋私有讀寫。過期版本寫入遭拒。 |
+| QR 與尺寸 | 從真正繪製的 QR 解碼出含正確子路徑、房號的加入網址；主持畫面與玩家登記畫面驗證 360×800、390×844、768×1024、1024×844。 |
+| 操作復原 | 暫停、繼續、猜價解鎖、修正實付、離線、重載、重送、撤銷與重新頒獎。 |
+
+本輪沒有使用實體手機、平板或相機。環境無 Docker、Podman、Docker socket；既有專案列出的遠端分支為空。尚未驗證真實 Supabase Gateway、PostgREST、Storage 服務、平台版 Edge Runtime、HTTPS 跨來源及真機掃碼。正式專案僅做 metadata 與原始碼檢視。所有測試資料均為合成。
+
+## 上線前逐項檢查
+
+1. 在可執行 Docker 的本機 Supabase 或獲核准的免費隔離環境套用兩份 migration。先確認專用 schema、函式和 bucket 名稱無衝突；遇到衝突停下審查。
+2. 在同一隔離環境載入 `supabase/functions/plate-game/index.ts`；採此分支的 `verify_jwt=false` 搭配 Function 內的房間憑證。指定 `GAME_SITE_ORIGIN` 為核准的頁面 origin，服務端須能取得 Supabase URL 與 service role 憑證。敏感憑證不得放在 Pages。
+3. 在隔離環境用合成資料驗證真實 Storage 上傳、Gateway CORS、RPC 權限與現有 Storage 政策交互作用；核對原件私密性、遮蔽版同意及撤銷。
+4. 在測試前端的 game-config.js 填入隔離 Function URL，以真的 iOS、Android 手機和平板重跑掃碼、相簿上傳、睡眠與切網。GitHub Pages 的子路徑需保留；確定 QR 沒有 session。
+5. 核對 16 人的正式用量預算、請求限制與資料清理期限。實測配額由實際平台計算，無法從本機耗時推定。留存 API / 前端回復版本，應急時停用新入口，不刪已登記資料。
+6. 向使用者提供完整結果及待決事項，取得該環境的部署同意才發布。正式核准後才將前端設為正式端點及 `window.PLATE_RELEASE=true`，由實際活動網址產生正式 QR。

@@ -21,3 +21,19 @@ label{display:block;font-size:14px;margin-bottom:11px}.entry-row{display:flex;ga
 .reveal-result { color:var(--gold,#e9cc91); animation:reveal-price .65s ease-out both; }
 @keyframes reveal-price { from { opacity:0; transform:translateY(.6rem) scale(.94); } }
 @media (prefers-reduced-motion:reduce) { .reveal-result { animation:none; } }
+
+.entry-card .join-qr { width: min(12rem, 65vw); border: .4rem solid #f5e8cf; border-radius: .8rem; }
+.entry-card a { color:#f5d8a1; display:block; text-align:center; padding:.65rem; }
+@media(max-width:420px){.entry-row{flex-wrap:wrap}.entry-row input{min-width:0;width:100%}.entry-card{overflow-wrap:anywhere}}
+
+.entry-card { border-radius:2rem; background:linear-gradient(145deg,rgba(249,242,222,.96),rgba(234,218,194,.94));backdrop-filter:blur(10px); }
+.entry-card:before { border-radius:1.6rem; }
+.entry-card button,.entry-card input { border-radius:.85rem; }
+.entry-card button:hover,.entry-card button:focus-visible {background:#6a313a}
+.entry-card a,.entry-card .reveal-result {color:#723940}
+.in-game .hero {padding:1rem 0}
+.in-game .hero h1 {font-size:clamp(1.4rem,4vw,2rem);margin:.8rem auto}
+.in-game .hero h1 br,.in-game .hero .intro,.in-game .hero .ornament,.in-game .hero .eyebrow,.in-game .court-art,.in-game .feature-grid {display:none}
+.in-game .entry-card {margin-bottom:2rem}
+.winner-art {background:#18392f;animation:reveal-price .6s ease-out}
+@media(prefers-reduced-motion:reduce){.winner-art{animation:none}}
