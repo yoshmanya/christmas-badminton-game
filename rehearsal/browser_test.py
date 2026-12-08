@@ -65,7 +65,7 @@ def run(browser, include_high):
             else:
                 page.get_by_label(label,exact=True).set_input_files(sample)
         page.get_by_text("登記禮物",exact=True).click()
-        page.wait_for_function("()=>!busy")
+        page.wait_for_function("()=>!busy && !preparingPhoto")
         players.append(page)
         ids.append(state(page)["who"])
     # 先由小陳出禮，上輪得主取得第一份禮物。
@@ -212,7 +212,11 @@ if __name__ == "__main__":
                 conflict(browser)
                 browser.close()
                 originals=list((Path(folder)/"private").glob("*/*/original/*"))
-                assert len(originals)==13 and all(p.read_bytes()==image("red") for p in originals)
+                assert len(originals)==13
+                for proof in originals:
+                    with Image.open(proof) as im:
+                        red, green, blue = im.convert("RGB").getpixel((0,0))
+                        assert red>240 and green<12 and blue<12
                 print("PASS 13 份合成原始證明私密保存、QR 解碼與四種視窗尺寸",flush=True)
             if os.environ.get("PLATE_16")=="1":
                 subprocess.run([sys.executable,str(ROOT/"rehearsal/large_test.py")],check=True)

@@ -10,6 +10,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
+from PIL import Image
+from io import BytesIO
 
 from playwright.sync_api import sync_playwright
 from browser_test import ROOT, run, conflict, image
@@ -20,7 +22,7 @@ MODE = os.environ.get("PLATE_INTEGRATION_MODE", "edge-gateway")
 assert MODE in ("edge-gateway", "deno-direct")
 API = GATEWAY + "/functions/v1/plate-game" if MODE == "edge-gateway" else "http://127.0.0.1:8174/"
 print("Integration mode:", MODE, flush=True)
-ASSETS = ["index.html","styles.css","app.js","court.svg","vendor/qrcode.js"]
+ASSETS = ["index.html","styles.css","app.js","photo.js","court.svg","vendor/qrcode.js"]
 
 def private_objects():
     status = json.loads(subprocess.check_output(["supabase","status","-o","json"],stderr=subprocess.DEVNULL))
@@ -34,7 +36,10 @@ def private_objects():
     for path in paths:
         url = GATEWAY + "/storage/v1/object/authenticated/plate-private/" + path
         req = Request(url,headers={"apikey":service,"Authorization":"Bearer "+service})
-        with urlopen(req) as response: assert response.read()==image("red")
+        with urlopen(req) as response:
+            with Image.open(BytesIO(response.read())) as im:
+                red, green, blue = im.convert("RGB").getpixel((0,0))
+                assert red>240 and green<12 and blue<12
     for suffix in ["authenticated/plate-private/"+paths[0],"public/plate-private/"+paths[0]]:
         req = Request(GATEWAY+"/storage/v1/object/"+suffix,headers={"apikey":anon,"Authorization":"Bearer "+anon})
         try: urlopen(req)

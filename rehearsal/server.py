@@ -20,7 +20,7 @@ from PIL import Image, ImageOps
 from rules import evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = {"/":"index.html", "/styles.css":"styles.css", "/app.js":"app.js", "/court.svg":"court.svg", "/vendor/qrcode.js":"vendor/qrcode.js", "/game-config.js":"game-config.js"}
+ASSETS = {"/":"index.html", "/styles.css":"styles.css", "/app.js":"app.js", "/photo.js":"photo.js", "/court.svg":"court.svg", "/vendor/qrcode.js":"vendor/qrcode.js", "/game-config.js":"game-config.js"}
 
 
 def require(ok, message):
@@ -30,7 +30,7 @@ def require(ok, message):
 
 def picture(value):
     data = base64.b64decode(value, validate=True)
-    require(len(data) <= 1500000, "圖片過大")
+    require(len(data) <= 2000000, "圖片過大")
     with Image.open(BytesIO(data)) as image:
         require(image.width * image.height <= 12000000, "圖片解析度過高")
         image = ImageOps.exif_transpose(image).convert("RGB")

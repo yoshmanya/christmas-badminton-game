@@ -20,7 +20,7 @@ if(client)await client.connect();
 const db=client?{query:(sql,args)=>client.query(sql,args),exec:sql=>client.query(sql)}:new PGlite(resolve(folder,"postgres"));
 if(!(await db.query("select to_regclass('plate_game.rooms') as name")).rows[0].name){
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema storage; create table storage.buckets(id text primary key,name text, public boolean,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(bucket_id text); alter table storage.objects enable row level security;");
-  for(const f of ["202612080001_plate_rooms.sql","202612080002_plate_storage.sql"])await db.exec(await readFile(resolve(root,"supabase/migrations",f),"utf8"));
+  for(const f of ["202612080001_plate_rooms.sql","202612080002_plate_storage.sql","202612080003_plate_photo_limits.sql"])await db.exec(await readFile(resolve(root,"supabase/migrations",f),"utf8"));
 }
 await db.exec(await readFile(resolve(root,"rehearsal/database_test.sql"),"utf8"));
 console.log("PASS 私有物件 RLS、RPC 角色權限、過期交易拒絕");
@@ -29,7 +29,7 @@ if(access.a||access.b)throw Error("RPC 權限不符");
 await db.exec("set role service_role");
 const localKey=crypto.randomUUID();
 const decode=decoder(jpeg,PNG);
-const edge=handler({origin,store:supabaseStore(origin,localKey),image:bytes=>decode(Buffer.from(bytes))});
+const edge=handler({origin,store:supabaseStore(origin,localKey),image:(bytes,kind)=>decode(Buffer.from(bytes),kind)});
 let deno;
 if(process.env.DENO_BIN){
   const staging=resolve(folder,"deno");
@@ -48,7 +48,7 @@ if(process.env.DENO_BIN){
   if(!ready)throw Error("Deno 啟動逾時");
 }
 const prefix="/christmas-badminton-game/";
-const assets=new Map(["index.html","app.js","styles.css","court.svg","vendor/qrcode.js","game-config.js"].map(x=>[x,resolve(root,x)]));
+const assets=new Map(["index.html","app.js","photo.js","styles.css","court.svg","vendor/qrcode.js","game-config.js"].map(x=>[x,resolve(root,x)]));
 async function body(req){const chunks=[];for await(const data of req)chunks.push(data);return Buffer.concat(chunks);}
 const server=http.createServer(async(req,res)=>{
   try{
@@ -69,7 +69,7 @@ const server=http.createServer(async(req,res)=>{
         const match=path.match(/^\/storage\/v1\/object\/(authenticated\/)?plate-private\/([A-F0-9]{6}\/[a-f0-9-]+\/(?:original|gift|redacted)\/[a-f0-9-]+)$/);
         if(!match){res.writeHead(404);res.end();return;}
         const dest=resolve(folder,"private",match[2]);
-        if(req.method==="POST"&&!match[1]){await mkdir(dirname(dest),{recursive:true});await writeFile(dest,await body(req),{flag:"wx"});data={};}
+        if(req.method==="POST"&&!match[1]){await mkdir(dirname(dest),{recursive:true});await writeFile(dest,await body(req),{flag:req.headers["x-upsert"]==="true"?"w":"wx"});data={};}
         else if(req.method==="GET"&&match[1]){res.end(await readFile(dest));return;}
         else{res.writeHead(405);res.end();return;}
       }

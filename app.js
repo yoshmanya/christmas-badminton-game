@@ -20,22 +20,37 @@ function el(tag, text, parent=card) {
 }
 async function api(action, extra={}) {
   const targetRound=state?.round?.id;
-  if(action==="view" && busy)return;
+  if(action==="view" && (busy||preparingPhoto))return;
   while(busy)await new Promise(resolve=>setTimeout(resolve,25));
   busy = true;
   try {
     const headers={"Content-Type":"application/json"};
     if(window.PLATE_API && sessionStorage.plateSession)headers["x-game-session"]=sessionStorage.plateSession;
-    const res = await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({room:state?.room || roomInput.value.trim().toUpperCase(),known_revision:action==="view"?state?.revision:undefined,round_id:targetRound,action,...extra})});
-    const data = await res.json();
-    if (!res.ok) throw Error(data.error);
-    if(data.unchanged){statusLine.textContent="";return;}
+    const body=JSON.stringify({room:state?.room || roomInput.value.trim().toUpperCase(),known_revision:action==="view"?state?.revision:undefined,round_id:targetRound,action,...extra});
+    const uploading=Boolean(extra.upload_id);
+    let res,data;
+    for(let attempt=0;;attempt++){
+      const controller=new AbortController();
+      const timeout=uploading?setTimeout(()=>controller.abort(),18000):null;
+      try{
+        res=await fetch(endpoint,{method:"POST",headers,body,signal:controller.signal});
+        if(uploading && res.status!==409 && (res.status===408||res.status===429||res.status>=500))throw Error("上傳暫時失敗");
+        data=await res.json();
+        if(!res.ok)throw Object.assign(Error(data.error),{permanent:true});
+        break;
+      }catch(e){
+        if(!uploading||e.permanent||attempt>=2)throw e;
+        statusLine.textContent="連線中斷，正在自動重試照片上傳…";
+        await new Promise(resolve=>setTimeout(resolve,700*2**attempt));
+      }finally{clearTimeout(timeout);}
+    }
+    if(data.unchanged)return;
     if(data.session){sessionStorage.plateSession=data.session;delete data.session;}
     const previousRound=state?.round;
     state = data;
     if(sound && previousRound && data.round?.id===previousRound.id && data.round.stage>previousRound.stage)playChime(data.round.stage);
     sessionStorage.room = data.room;
-    statusLine.textContent = "";
+    if(action!=="view")statusLine.textContent = "";
     if (JSON.stringify(data) !== signature) {
       signature = JSON.stringify(data);
       render();
@@ -66,7 +81,7 @@ function input(label,type) {
   const node=el("input","",wrap);
   node.type=type;
   if(type==="file"){
-    node.accept="image/jpeg,image/png";
+    node.accept=PlatePhoto.accept;
     const camera=document.createElement("input");
     camera.type="file";camera.accept=node.accept;camera.setAttribute("capture","environment");camera.hidden=true;
     camera.onchange=()=>{if(camera.files.length)node.files=camera.files;};
@@ -75,14 +90,17 @@ function input(label,type) {
   }
   return node;
 }
-function photo(file) {
-  return new Promise((resolve,reject)=>{
-    if(!file || file.size>1500000) return reject(Error("請選擇 1.5 MB 以內圖片"));
-    const reader=new FileReader();
-    reader.onload=()=>resolve(reader.result.split(",")[1]);
-    reader.onerror=()=>reject(Error("無法讀取圖片"));
-    reader.readAsDataURL(file);
-  });
+let preparingPhoto=false;
+async function sendPhotos(action,fields,photos){
+  if(preparingPhoto)return;
+  preparingPhoto=true;
+  try{
+    statusLine.textContent="正在轉換照片，請保留這個畫面…";
+    const extra={...fields,upload_id:crypto.randomUUID()};
+    for(const [field,file,kind] of photos) extra[field]=await PlatePhoto.base64(file,kind);
+    statusLine.textContent="正在上傳照片…";
+    await api(action,extra);
+  }finally{preparingPhoto=false;}
 }
 const nameField=input("玩家名字","text");
 document.querySelector("#join-btn").onclick=()=>api("join",{name:nameField.value});
@@ -123,8 +141,9 @@ function render(){
   }
   if(!r && !isHost && state.open){
     if(players[who]?.ready)el("p","禮物已登記，可在開局前重新送出修正。");
+    el("p","各可選 30 MB 內的照片，系統自動轉檔與壓縮。").className="hint";
     const price=input("實付金額","number"),gift=input("禮物照片","file"),proof=input("私人購買證明","file");
-    button("登記禮物",async()=>api("gift",{price:price.value===""?null:Number(price.value),photo:await photo(gift.files[0]),proof:await photo(proof.files[0])}));
+    button("登記禮物",()=>sendPhotos("gift",{price:price.value===""?null:Number(price.value)},[["photo",gift.files[0],"gift"],["proof",proof.files[0],"proof"]]));
   }
   if(isHost && (!r || r.stage===3)){
     for(const {id,risky} of state.order || Object.keys(players).map(id=>({id}))) {
@@ -182,7 +201,7 @@ function render(){
       if(isHost)button("撤銷本回合結算",()=>api("undo"));
       if(who===r.owner){
         const file=input("另選已遮蔽收據","file");
-        button("確認公開遮蔽版本",async()=>api("receipt",{confirm:true,replacement:await photo(file.files[0])}));
+        button("確認公開遮蔽版本",()=>sendPhotos("receipt",{confirm:true},[["replacement",file.files[0],"proof"]]));
       }
       if(r.receipt)el("img","").src=r.receipt;
     }
