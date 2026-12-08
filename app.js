@@ -31,7 +31,9 @@ async function api(action, extra={}) {
     if (!res.ok) throw Error(data.error);
     if(data.unchanged){statusLine.textContent="";return;}
     if(data.session){sessionStorage.plateSession=data.session;delete data.session;}
+    const previousRound=state?.round;
     state = data;
+    if(sound && previousRound && data.round?.id===previousRound.id && data.round.stage>previousRound.stage)playChime(data.round.stage);
     sessionStorage.room = data.room;
     statusLine.textContent = "";
     if (JSON.stringify(data) !== signature) {
@@ -46,11 +48,31 @@ function button(label, fn) {
   b.onclick = async()=>{try {await fn();} catch(e){statusLine.textContent=e.message;}};
   return b;
 }
+let audioContext;
+function playChime(stage){
+  if(!audioContext || audioContext.state!=="running")return;
+  const start=audioContext.currentTime;
+  for(const [index,note] of [523.25,stage===3?783.99:659.25].entries()){
+    const tone=audioContext.createOscillator(),volume=audioContext.createGain(),t=start+index*.11;
+    tone.frequency.value=note;
+    volume.gain.setValueAtTime(.001,t);volume.gain.exponentialRampToValueAtTime(.055,t+.012);
+    volume.gain.exponentialRampToValueAtTime(.001,t+.2);
+    tone.connect(volume);volume.connect(audioContext.destination);tone.start(t);tone.stop(t+.21);
+    tone.onended=()=>{tone.disconnect();volume.disconnect();};
+  }
+}
 function input(label,type) {
   const wrap=el("label",label);
   const node=el("input","",wrap);
   node.type=type;
-  if(type==="file") node.accept="image/jpeg,image/png";
+  if(type==="file"){
+    node.accept="image/jpeg,image/png";
+    const camera=document.createElement("input");
+    camera.type="file";camera.accept=node.accept;camera.setAttribute("capture","environment");camera.hidden=true;
+    camera.onchange=()=>{if(camera.files.length)node.files=camera.files;};
+    card.append(camera);
+    button("拍攝"+label,()=>camera.click()).className="camera-choice";
+  }
   return node;
 }
 function photo(file) {
@@ -82,11 +104,11 @@ function render(){
   const name=id=>players[id]?.name || id;
   el("h2",isHost?"主持平板":"玩家・"+name(who));
   el("p",eventLabel+"房號 "+room+"　"+(state.paused?"已暫停":"進行中"));
-  button(sound?"音效開啟":"音效關閉",()=>{
-    sound=!sound;
-    if(sound){const ctx=new AudioContext(),osc=ctx.createOscillator(),gain=ctx.createGain();gain.gain.value=.05;osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.12);osc.onended=()=>ctx.close();}
-    render();
+  const audioToggle=button(sound?"音效開啟":"音效關閉",async()=>{
+    if(!sound){audioContext??=new AudioContext();await audioContext.resume();playChime(1);}
+    sound=!sound;render();
   });
+  audioToggle.setAttribute("aria-pressed",String(sound));
   if(isHost){
     button(state.paused?"繼續":"暫停",()=>api(state.paused?"resume":"pause"));
     if(!r) button(state.open?"關閉登記":"開放登記",()=>api(state.open?"close":"open"));
@@ -112,11 +134,15 @@ function render(){
     }
   }
   if(r){
+    const stage=el("p",["猜價中","第一階段・實付","第二階段・猜價與得獎者","第三階段・平均與盤子王"][r.stage]);
+    stage.className="round-stage";
     el("h3",name(r.owner)+" 的禮物");el("img","").src=r.photo;
     if(isHost && r.stage<3 && !r.winner)button("暫略這份禮物",()=>api("skip_round"));
     if(r.stage===0){
       el("p","已猜 "+r.submitted.length+" 人");
       if(isHost){
+        const waiting=Object.keys(players).filter(id=>id!==r.owner&&!r.submitted.includes(id));
+        el("p",waiting.length?"尚未提交・"+waiting.map(name).join("、"):"本局猜價已全數收到");
         for(const id of r.submitted) button("解鎖・"+name(id),()=>api("unlock",{id}));
         button("結束猜價並揭曉實付",()=>api("price"));
       } else if(who!==r.owner && !r.submitted.includes(who)){

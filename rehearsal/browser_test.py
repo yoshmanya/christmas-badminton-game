@@ -56,7 +56,14 @@ def run(browser, include_high):
             page.set_viewport_size(dict(width=390,height=844))
         page.get_by_label("實付金額").fill("500")
         for label,color in [("禮物照片","green"),("私人購買證明","red")]:
-            page.get_by_label(label).set_input_files(dict(name="合成.png",mimeType="image/png",buffer=image(color)))
+            sample=dict(name="合成.png",mimeType="image/png",buffer=image(color))
+            if label=="禮物照片":
+                with page.expect_file_chooser() as picker:
+                    page.get_by_role("button",name="拍攝禮物照片",exact=True).click()
+                assert picker.value.element.get_attribute("capture")=="environment"
+                picker.value.set_files(sample)
+            else:
+                page.get_by_label(label,exact=True).set_input_files(sample)
         page.get_by_text("登記禮物",exact=True).click()
         page.wait_for_function("()=>!busy")
         players.append(page)

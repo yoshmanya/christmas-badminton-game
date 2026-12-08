@@ -37,3 +37,7 @@ label{display:block;font-size:14px;margin-bottom:11px}.entry-row{display:flex;ga
 .in-game .entry-card {margin-bottom:2rem}
 .winner-art {background:#18392f;animation:reveal-price .6s ease-out}
 @media(prefers-reduced-motion:reduce){.winner-art{animation:none}}
+
+.round-stage {color:#703443;font-weight:700;border-bottom:1px solid #b99661;padding-bottom:.5rem}
+.entry-card .camera-choice {background:transparent;color:#66303c;border:1px solid #986c68}
+.entry-card .camera-choice:focus-visible,.entry-card .camera-choice:hover {background:#733641;color:#fff8ec}
