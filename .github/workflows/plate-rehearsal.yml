@@ -25,6 +25,7 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/venv/bin/pip" install Pillow==11.3.0 playwright==1.55.0 pillow-heif==1.1.0
           "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium webkit
+          sudo apt-get install -y fonts-noto-cjk
       - name: Start ephemeral loopback stack
         run: |
           docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 plate-local
@@ -66,12 +67,20 @@ jobs:
             done
             curl -fsS --max-time 3 -X OPTIONS http://127.0.0.1:8174/ >/dev/null
           fi
-          python rehearsal/live_stack.py
+          PLATE_VISUAL_DIR="$RUNNER_TEMP/plate-party-visuals" python rehearsal/live_stack.py
       - name: Mobile browser photo formats and network retry
         run: |
           npm pack heic-to@1.6.7 --pack-destination "$RUNNER_TEMP" >/dev/null
           tar -xOzf "$RUNNER_TEMP/heic-to-1.6.7.tgz" package/dist/iife/heic-to.js > "$RUNNER_TEMP/heic-to.js"
           HEIC_IIFE_TEST_ASSET="$RUNNER_TEMP/heic-to.js" python rehearsal/photo_test.py
+      - name: Save synthetic design screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: plate-party-design
+          path: ${{ runner.temp }}/plate-party-visuals/*.png
+          if-no-files-found: warn
+          retention-days: 3
       - name: Stop ephemeral stack
         if: always()
         run: |

@@ -31,6 +31,19 @@ def run(browser, include_high):
         return page
 
     host = tab(True)
+    visual_dir = os.environ.get("PLATE_VISUAL_DIR") if include_high and browser.browser_type.name == "chromium" else None
+    def shot(page, name, art=None):
+        if not visual_dir:
+            return
+        if art:
+            page.locator(art).evaluate("img=>img.decode()")
+        page.evaluate("()=>document.fonts.ready")
+        Path(visual_dir).mkdir(parents=True,exist_ok=True)
+        page.screenshot(path=str(Path(visual_dir)/name),full_page=True,animations="disabled")
+    if visual_dir:
+        entry=tab()
+        assert entry.locator("h1").bounding_box()["height"]>40
+        shot(entry,"01-手機入口.png",".court-art")
     host.get_by_text("主持人開房",exact=True).click()
     host.get_by_text("主持平板",exact=True).wait_for()
     room = host.evaluate("()=>sessionStorage.room")
@@ -42,7 +55,7 @@ def run(browser, include_high):
         return data
     players = []
     ids = []
-    for name in ["主人","上輪得主","小林","小陳","冠芯"]:
+    for name in ["主人","上輪得主","小林","小陳","毛球一號"]:
         page = tab()
         page.locator("#room-code").fill(room)
         page.get_by_label("玩家名字").fill(name)
@@ -54,6 +67,7 @@ def run(browser, include_high):
                 assert page.get_by_label("私人購買證明").is_visible()
                 assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth")
             page.set_viewport_size(dict(width=390,height=844))
+        if not players: shot(page,"02-玩家登記.png")
         page.get_by_label("實付金額").fill("500")
         for label,color in [("禮物照片","green"),("私人購買證明","red")]:
             sample=dict(name="合成.png",mimeType="image/png",buffer=image(color))
@@ -73,6 +87,7 @@ def run(browser, include_high):
         assert request(host,"start",id=ids[i])[0] == 200
         return state(host)["round"]["id"]
     assert host.locator('img[alt="彩排加入碼"]').evaluate("img=>img.complete && img.naturalWidth>0")
+    shot(host,"03-主持平板.png")
     host.add_script_tag(path=str(ROOT/"rehearsal/node_modules/jsqr/dist/jsQR.js"))
     decoded=host.evaluate("""()=>{const img=document.querySelector('.join-qr'),c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data}""")
     assert decoded==URL+"?room="+room
@@ -122,6 +137,9 @@ def run(browser, include_high):
         r = state(page)["round"]
         assert r["king"] == include_high and r["average"] == (550 if include_high else 500)
         assert r["receipt"] is None
+    if visual_dir:
+        players[0].locator(".winner-art").wait_for()
+        shot(players[0],"04-盤子王揭曉.png",".winner-art")
     replacement = base64.b64encode(image("blue")).decode()
     assert act(host,"receipt",confirm=True,replacement=replacement)[0] == 400
     assert act(players[0],"receipt",confirm=True,replacement=base64.b64encode(image("red")).decode())[0] == 400

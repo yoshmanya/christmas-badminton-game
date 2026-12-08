@@ -48,7 +48,7 @@ if(process.env.DENO_BIN){
   if(!ready)throw Error("Deno 啟動逾時");
 }
 const prefix="/christmas-badminton-game/";
-const assets=new Map(["index.html","app.js","photo.js","styles.css","court.svg","vendor/qrcode.js","game-config.js"].map(x=>[x,resolve(root,x)]));
+const assets=new Map(["index.html","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-reveal.webp","vendor/qrcode.js","game-config.js"].map(x=>[x,resolve(root,x)]));
 async function body(req){const chunks=[];for await(const data of req)chunks.push(data);return Buffer.concat(chunks);}
 const server=http.createServer(async(req,res)=>{
   try{
@@ -77,7 +77,7 @@ const server=http.createServer(async(req,res)=>{
     }
     const asset=path.startsWith(prefix)?path.slice(prefix.length)||"index.html":null;
     if(!assets.has(asset)){res.writeHead(404);res.end();return;}
-    res.setHeader("content-type",({"html":"text/html; charset=utf-8","js":"text/javascript","css":"text/css","svg":"image/svg+xml"})[asset.split(".").pop()]);
+    res.setHeader("content-type",({"html":"text/html; charset=utf-8","js":"text/javascript","css":"text/css","svg":"image/svg+xml","webp":"image/webp"})[asset.split(".").pop()]);
     res.end(asset==="game-config.js"?'window.PLATE_API="/functions/v1/plate-game";':await readFile(assets.get(asset)));
   }catch{res.writeHead(500);res.end();}
 });

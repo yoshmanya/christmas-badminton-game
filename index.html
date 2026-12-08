@@ -1,40 +1,31 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#102d26" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#183a2c">
   <title>聖誕猜猜誰是盤子王</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><div><strong>聖誕羽球場</strong><small>交換禮物</small></div></div>
-    <span class="season">耶誕同樂會</span>
-  </header>
   <main class="shell">
-    <section class="hero">
-      <div class="eyebrow"><span></span> 二〇二六・聖誕特別場</div>
-      <h1>聖誕猜猜<br><em>誰是盤子王</em></h1>
-      <p class="intro">好禮物值得被猜中，好眼光值得被看見。<br>準備好你的直覺，球場見。</p>
-      <div class="ornament"><span>✳</span><i></i><span>羽球・聖誕・好手氣</span><i></i><span>✳</span></div>
-      <img class="court-art" src="court.svg" alt="仔仔與松獅犬的聖誕羽球場">
+    <section class="hero" aria-labelledby="party-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span aria-hidden="true">✦</span> 羽球聖誕派對 <span aria-hidden="true">✦</span></p>
+        <h1 id="party-title">聖誕猜猜<br><em>誰是盤子王！</em></h1>
+      </div>
+      <img class="court-art" src="art/party-hero.webp" width="1050" height="788"
+           alt="戴聖誕帽的仔仔抱著羽球，和戴鹿角的松獅犬在燈串下等球友入場">
     </section>
-
     <section class="entry-card">
-      <div class="card-head"><span class="mini-label">歡迎入場</span><span class="live-dot">遊戲入口</span></div>
-      <label for="room-code">輸入主持人提供的遊戲代碼</label>
-      <div class="entry-row"><input id="room-code" maxlength="12" placeholder="例如：A3D82F" autocomplete="off" /><button id="join-btn">進入遊戲 <span>↗</span></button></div>
-      <p class="hint" id="entry-hint">請掃主持平板上的 QR，或輸入六碼房號加入。</p>
+      <div class="card-head"><h2>球友集合！</h2><span class="mini-label">✦ 小小入場券</span></div>
+      <div class="entry-fields" id="entry-fields">
+        <label for="room-code">房號</label>
+        <input id="room-code" maxlength="12" placeholder="例如 A3D82F" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button id="join-btn" class="main-button">進來拆禮物！ <span aria-hidden="true">✦</span></button>
+      <p class="hint" id="entry-hint">掃過 QR？房號已經幫你帶好了。</p>
     </section>
-
-    <section class="feature-grid">
-      <article><span class="feature-icon">01</span><div><b>每人一份禮物</b><p>得過獎也繼續猜，直到最後一份禮物。</p></div></article>
-      <article><span class="feature-icon">02</span><div><b>猜價全員即時同步</b><p>送出後鎖定，未送出者不列入平均。</p></div></article>
-      <article><span class="feature-icon">03</span><div><b>揭曉前價格保密</b><p>實付金額不會提供給玩家或主持人平板。</p></div></article>
-    </section>
-    <footer><span>為熱愛羽球的你</span><span>✦ 台灣・二〇二六</span></footer>
   </main>
   <script src="game-config.js"></script>
   <script src="vendor/qrcode.js"></script>

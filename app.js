@@ -6,6 +6,7 @@ const card = document.querySelector(".entry-card");
 const hint = document.querySelector("#entry-hint");
 const host = document.createElement("button");
 host.textContent = "主持人開房";
+host.className = "host-entry";
 card.append(host);
 roomInput.value = new URL(location.href).searchParams.get("room") || sessionStorage.room || "";
 let state, busy = false, signature = "", sound = false;
@@ -76,8 +77,8 @@ function playChime(stage){
     tone.onended=()=>{tone.disconnect();volume.disconnect();};
   }
 }
-function input(label,type) {
-  const wrap=el("label",label);
+function input(label,type,parent=card) {
+  const wrap=el("label",label,parent);
   const node=el("input","",wrap);
   node.type=type;
   if(type==="file"){
@@ -102,10 +103,13 @@ async function sendPhotos(action,fields,photos){
     await api(action,extra);
   }finally{preparingPhoto=false;}
 }
-const nameField=input("玩家名字","text");
+const nameField=input("你的名字","text",document.querySelector("#entry-fields"));
+nameField.setAttribute("aria-label","玩家名字");
+nameField.maxLength=24;
+nameField.placeholder="讓球友認得你～";
 document.querySelector("#join-btn").onclick=()=>api("join",{name:nameField.value});
 host.onclick=()=>api("create");
-hint.textContent=eventLabel+"・輸入代碼加入";
+hint.textContent=invite?"房號帶好了，報上名字就出發！":"填房號、報上名字，就能入場～";
 let formKey="";
 function render(){
   const key=[state.room,state.who,state.round?.id,state.round?.stage].join("/");
@@ -120,8 +124,9 @@ function render(){
   const {who,players,round:r,room}=state;
   const isHost=who==="host";
   const name=id=>players[id]?.name || id;
-  el("h2",isHost?"主持平板":"玩家・"+name(who));
-  el("p",eventLabel+"房號 "+room+"　"+(state.paused?"已暫停":"進行中"));
+  card.dataset.role=isHost?"host":"player";
+  el("h2",isHost?"主持平板":"嗨，"+name(who)+"！");
+  el("p",eventLabel+"房號 "+room+"　"+(state.paused?"休息一下":"派對進行中"));
   const audioToggle=button(sound?"音效開啟":"音效關閉",async()=>{
     if(!sound){audioContext??=new AudioContext();await audioContext.resume();playChime(1);}
     sound=!sound;render();
@@ -137,7 +142,7 @@ function render(){
       const code=qrcode(0,"M");code.addData(link.href);code.make();qr.src=code.createDataURL(5,20);
     }else qr.src="/join-qr?room="+room;
     const inviteLink=el("a","開啟玩家加入頁");inviteLink.href=link.href;
-    el("p","掃碼後輸入玩家名字。");
+    el("p","讓球友掃碼入場～");
   }
   if(!r && !isHost && state.open){
     if(players[who]?.ready)el("p","禮物已登記，可在開局前重新送出修正。");
@@ -153,8 +158,8 @@ function render(){
     }
   }
   if(r){
-    const stage=el("p",["猜價中","第一階段・實付","第二階段・猜價與得獎者","第三階段・平均與盤子王"][r.stage]);
-    stage.className="round-stage";
+    const stage=el("p",["現在・猜幾元？","① 叮！實付揭曉","② 誰猜得最準？","③ 盤子飛不飛？"][r.stage]);
+    stage.className="round-stage";stage.dataset.stage=String(r.stage);
     el("h3",name(r.owner)+" 的禮物");el("img","").src=r.photo;
     if(isHost && r.stage<3 && !r.winner)button("暫略這份禮物",()=>api("skip_round"));
     if(r.stage===0){
@@ -196,8 +201,8 @@ function render(){
       }
     }
     if(r.stage===3){
-      el("h3","得獎者・"+name(r.winner));const result=el("h3","平均 "+r.average+" 元・"+(r.king?"盤子王":"安全"));result.className="reveal-result";
-      if(r.king){const art=el("img","");art.src="court.svg";art.alt="仔仔戴上淺粉紅龍鳳盤";art.className="winner-art";}
+      el("h3","得獎者・"+name(r.winner));const result=el("h3","平均 NT$"+r.average+"・"+(r.king?"盤子王登場！":"安全下莊～"));result.className="reveal-result";
+      if(r.king){el("p","請戴上粉紅色盤子，準備迎接盤子羽球賽！");const art=el("img","");art.src="art/party-reveal.webp";art.alt="仔仔戴上淺粉紅龍鳳盤";art.className="winner-art";}
       if(isHost)button("撤銷本回合結算",()=>api("undo"));
       if(who===r.owner){
         const file=input("另選已遮蔽收據","file");

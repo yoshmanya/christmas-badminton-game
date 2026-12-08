@@ -22,7 +22,7 @@ MODE = os.environ.get("PLATE_INTEGRATION_MODE", "edge-gateway")
 assert MODE in ("edge-gateway", "deno-direct")
 API = GATEWAY + "/functions/v1/plate-game" if MODE == "edge-gateway" else "http://127.0.0.1:8174/"
 print("Integration mode:", MODE, flush=True)
-ASSETS = ["index.html","styles.css","app.js","photo.js","court.svg","vendor/qrcode.js"]
+ASSETS = ["index.html","styles.css","app.js","photo.js","court.svg","art/party-hero.webp","art/party-reveal.webp","vendor/qrcode.js"]
 
 def private_objects():
     status = json.loads(subprocess.check_output(["supabase","status","-o","json"],stderr=subprocess.DEVNULL))
