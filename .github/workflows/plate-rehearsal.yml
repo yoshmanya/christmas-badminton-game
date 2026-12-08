@@ -1,0 +1,47 @@
+name: Private Supabase rehearsal
+on:
+  push:
+    branches: [develop/plate-king-rehearsal]
+permissions:
+  contents: read
+concurrency:
+  group: plate-rehearsal
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    if: github.repository == 'yoshmanya/christmas-badminton-game' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install local test dependencies
+        run: |
+          npm ci --prefix rehearsal
+          npm install --prefix "$RUNNER_TEMP/cli" supabase@2.75.0
+          echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install Pillow==11.3.0 playwright==1.55.0
+          "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium webkit
+      - name: Start ephemeral loopback stack
+        run: |
+          docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 plate-local
+          supabase start --network-id plate-local > "$RUNNER_TEMP/start.log" 2>&1 || { echo 'Local Supabase startup failed'; docker ps -a --format '{{.Names}} {{.Status}}'; exit 1; }
+          python rehearsal/check_ports.py
+          printf '%s\n' 'GAME_SITE_ORIGIN=http://127.0.0.1:8173' > "$RUNNER_TEMP/plate.env"
+          supabase functions serve plate-game --env-file "$RUNNER_TEMP/plate.env" > "$RUNNER_TEMP/function.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/plate-function.pid"
+          for i in {1..90}; do
+            if curl -fsS -X OPTIONS http://127.0.0.1:54321/functions/v1/plate-game >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Real gateway, database, storage and browsers
+        run: python rehearsal/live_stack.py
+      - name: Stop ephemeral stack
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/plate-function.pid"; then kill "$(cat "$RUNNER_TEMP/plate-function.pid")" || true; fi
+          if command -v supabase >/dev/null; then supabase stop --no-backup > "$RUNNER_TEMP/stop.log" 2>&1; fi

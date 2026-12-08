@@ -35,7 +35,7 @@ def run(browser, include_high):
     host.get_by_text("主持平板",exact=True).wait_for()
     room = host.evaluate("()=>sessionStorage.room")
     def request(page, action, **extra):
-        return page.evaluate("""async b=>{const res=await fetch('/functions/v1/plate-game',{method:'POST',headers:{'Content-Type':'application/json','x-game-session':sessionStorage.plateSession},body:JSON.stringify(b)});return [res.status,await res.json()] }""",dict(room=room,action=action,**extra))
+        return page.evaluate("""async b=>{const res=await fetch(PLATE_API,{method:'POST',headers:{'Content-Type':'application/json','x-game-session':sessionStorage.plateSession},body:JSON.stringify(b)});return [res.status,await res.json()] }""",dict(room=room,action=action,**extra))
     def state(page):
         code, data = request(page,"view")
         assert code == 200, data
