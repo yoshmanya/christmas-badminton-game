@@ -20,7 +20,7 @@ PLATE_16=1 DENO_BIN=/tmp/plate-deno/node_modules/deno/deno \
   CHROMIUM_PATH=/tmp/chromium python rehearsal/browser_test.py
 ```
 
-移除 DENO_BIN 和 PG_BIN 會改用 Node 載入同一個 handler 與 PGlite。原生模式實際執行分支內 index.ts、PostgreSQL 16.2 及兩份 migration。HTTP 路徑、授權標頭及 request/response 走本機替代的 PostgREST 和 Storage HTTP 服務；Storage metadata fixture 僅重建測試所需欄位和角色。
+移除 DENO_BIN 和 PG_BIN 會改用 Node 載入同一個 handler 與 PGlite。原生模式實際執行分支內 index.ts、PostgreSQL 16.2 及三份 migration。HTTP 路徑、授權標頭及 request/response 走本機替代的 PostgREST 和 Storage HTTP 服務；Storage metadata fixture 僅重建測試所需欄位和角色。
 
 ## 實際驗證
 
@@ -32,13 +32,13 @@ PLATE_16=1 DENO_BIN=/tmp/plate-deno/node_modules/deno/deno \
 | 資料保護 | 不同角色三階段欄位、原件無公開讀取路徑、拒絕同一原件作為遮蔽版、主人同意後顯示、撤銷後移除。13 份合成原始證明核對上傳位元組。 |
 | 原生 SQL | 一般角色無法呼叫私有 RPC。Storage 的限制政策在測試用寬鬆政策同時存在時仍阻擋私有讀寫。過期版本寫入遭拒。 |
 | QR 與尺寸 | 從真正繪製的 QR 解碼出含正確子路徑、房號的加入網址；主持畫面與玩家登記畫面驗證 360×800、390×844、768×1024、1024×844。 |
-| 操作復原 | 暫停、繼續、猜價解鎖、修正實付、離線、重載、重送、撤銷與重新頒獎。 |
+| 操作復原 | 暫停、繼續、揭曉前開關猜價、猜價解鎖、修正實付、離線、重載、重送、撤銷與重新頒獎。 |
 
-本輪沒有使用實體手機、平板或相機。環境無 Docker、Podman、Docker socket；既有專案列出的遠端分支為空。尚未驗證真實 Supabase Gateway、PostgREST、Storage 服務、平台版 Edge Runtime、HTTPS 跨來源及真機掃碼。正式專案僅做 metadata 與原始碼檢視。所有測試資料均為合成。
+本輪沒有使用實體手機、平板或相機。GitHub Actions 的隔離環境使用真正的 Supabase PostgREST 與 Storage，遇本機 Edge Gateway 啟動失敗則直接啟動同一個 Deno Function 入口。另一個託管的限時驗證只使用合成對局，未與手機遊戲頁連接。完整託管的跨來源流程與真機掃碼仍待驗收。所有測試資料均為合成，未覆寫既有遊戲房或 API。
 
 ## 上線前逐項檢查
 
-1. 在可執行 Docker 的本機 Supabase 或獲核准的免費隔離環境套用兩份 migration。先確認專用 schema、函式和 bucket 名稱無衝突；遇到衝突停下審查。
+1. 在可執行 Docker 的本機 Supabase 或獲核准的免費隔離環境套用三份 migration。先確認專用 schema、函式和 bucket 名稱無衝突；遇到衝突停下審查。
 2. 在同一隔離環境載入 `supabase/functions/plate-game/index.ts`；採此分支的 `verify_jwt=false` 搭配 Function 內的房間憑證。指定 `GAME_SITE_ORIGIN` 為核准的頁面 origin，服務端須能取得 Supabase URL 與 service role 憑證。敏感憑證不得放在 Pages。
 3. 在隔離環境用合成資料驗證真實 Storage 上傳、Gateway CORS、RPC 權限與現有 Storage 政策交互作用；核對原件私密性、遮蔽版同意及撤銷。
 4. 在測試前端的 game-config.js 填入隔離 Function URL，以真的 iOS、Android 手機和平板重跑掃碼、相簿上傳、睡眠與切網。GitHub Pages 的子路徑需保留；確定 QR 沒有 session。

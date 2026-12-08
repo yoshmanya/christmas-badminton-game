@@ -171,13 +171,14 @@ function render(){
     el("h3",name(r.owner)+" 的禮物");el("img","").src=r.photo;
     if(isHost && r.stage<3 && !r.winner)button("暫略這份禮物",()=>api("skip_round"));
     if(r.stage===0){
-      el("p","已猜 "+r.submitted.length+" 人");
+      el("p",(r.guessClosed?"猜價已關閉・":"")+"已猜 "+r.submitted.length+" 人");
       if(isHost){
         const waiting=Object.keys(players).filter(id=>id!==r.owner&&!r.submitted.includes(id));
         el("p",waiting.length?"尚未提交・"+waiting.map(name).join("、"):"本局猜價已全數收到");
         for(const id of r.submitted) button("解鎖・"+name(id),()=>api("unlock",{id}));
-        button("結束猜價並揭曉實付",()=>api("price"));
-      } else if(who!==r.owner && !r.submitted.includes(who)){
+        button(r.guessClosed?"重新開放猜價":"關閉猜價",()=>api(r.guessClosed?"open_guesses":"close_guesses"));
+        if(r.guessClosed)button("揭曉實付",()=>api("price"));
+      } else if(!r.guessClosed && who!==r.owner && !r.submitted.includes(who)){
         const price=input("我的猜價","number");button("提交猜價",()=>api("guess",{price:price.value===""?null:Number(price.value)}));
       }
     }
@@ -185,7 +186,7 @@ function render(){
     if(isHost && [1,2].includes(r.stage) && !r.winner){
       const revised=input("修正已揭曉實付","number");
       button("確認修正實付",()=>api("correct",{price:revised.value===""?null:Number(revised.value)}));
-      button("重新開放猜價",()=>api("reopen"));
+      button("例外：重開猜價",()=>{if(confirm("實付金額已有人看過，重開後的猜價可能不公平。確定繼續？"))return api("reopen");});
     }
     if(r.stage===1 && isHost)button("揭曉猜價",()=>api("guesses"));
     if(r.stage>=2){
@@ -221,7 +222,7 @@ function render(){
   }
   if(isHost){
     const details=el("details","");el("summary","操作紀錄",details);
-    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"揭曉猜價",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
+    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"揭曉猜價",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
   }
   for(const label of card.querySelectorAll("label")){
     const previous=fields.get(label.firstChild.textContent);

@@ -51,10 +51,14 @@ export function apply(g,who,b,media={}) {
     } else {
       requireRule(r&&r.id===b.round_id,"回合已變更，請重新整理");
       switch(a){
-        case "guess": requireRule(!host&&who!==r.owner&&r.stage===0,"目前不能猜價");
+        case "guess": requireRule(!host&&who!==r.owner&&r.stage===0&&!r.guessClosed,"目前不能猜價");
           requireRule(!has(r.guesses,who)||r.guesses[who]===b.price,"猜價已鎖定");r.guesses[who]=amount(b.price);break;
         case "unlock": requireRule(host&&r.stage===0,"無法解鎖");delete r.guesses[p];break;
-        case "price": requireRule(host&&r.stage===0,"無法揭曉");r.stage=1;break;
+        case "close_guesses":
+        case "open_guesses":
+          requireRule(host&&r.stage===0,"只能在揭曉前開關猜價");
+          r.guessClosed=a==="close_guesses";break;
+        case "price": requireRule(host&&r.stage===0,"無法揭曉");r.guessClosed=true;r.stage=1;break;
         case "guesses": requireRule(host&&r.stage===1,"請先揭曉實付");settle(g,r);break;
         case "rps": {
           const d=r.duel, beats={"剪刀":"布","布":"石頭","石頭":"剪刀"};
@@ -74,7 +78,7 @@ export function apply(g,who,b,media={}) {
         case "average":requireRule(host&&r.stage===2&&r.winner,"請先確認得獎者");r.stage=3;break;
         case "skip_round":requireRule(host&&r.stage<3&&!r.winner,"此局已有得獎者");(g.deferred??={})[r.owner]=r;g.round=null;break;
         case "correct":requireRule(host&&[1,2].includes(r.stage)&&!r.winner,"目前不能修正");g.players[r.owner].price=amount(b.price);r.stage=1;break;
-        case "reopen":requireRule(host&&[1,2].includes(r.stage)&&!r.winner,"無法重新開放");r.stage=0;break;
+        case "reopen":requireRule(host&&[1,2].includes(r.stage)&&!r.winner,"無法重新開放");r.guessClosed=false;r.stage=0;break;
         case "undo":requireRule(host&&r.winner,"無可撤銷的結算");delete g.awards[r.owner];delete r.winner;delete r.receipt;r.stage=2;break;
         case "receipt":uploadAllowed(g,who,b);requireRule(media.digest!==g.players[who].proofDigest,"請另選已遮蔽版本");r.receipt=media.replacement;break;
         default:throw new RuleError("未知操作");
@@ -102,7 +106,7 @@ export function project(g,who){
   }
   const r=g.round;if(!r)return out;
   const gift=g.players[r.owner];
-  const pub=out.round={id:r.id,owner:r.owner,stage:r.stage,photo:gift.photo,submitted:Object.keys(r.guesses)};
+  const pub=out.round={id:r.id,owner:r.owner,stage:r.stage,guessClosed:r.stage>0||r.guessClosed===true,photo:gift.photo,submitted:Object.keys(r.guesses)};
   if(r.stage>=1)pub.price=gift.price;
   if(r.stage>=2)Object.assign(pub,{guesses:r.guesses,closest:r.closest,feasible:r.feasible,blocked:r.blocked,winner:r.winner});
   if(r.stage===2&&r.duel){const d=r.duel;pub.duel={players:d.players,turn:d.turn,voted:Object.keys(d.votes),victor:d.victor};}

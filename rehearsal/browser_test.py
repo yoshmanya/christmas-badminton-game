@@ -118,7 +118,19 @@ def run(browser, include_overpay):
         r = state(page)["round"]
         assert not {"price","guesses","receipt","original","average"} & r.keys()
     host.reload()
-    host.get_by_text("結束猜價並揭曉實付",exact=True).click()
+    assert act(players[2],"close_guesses")[0] == 400
+    host.get_by_text("關閉猜價",exact=True).click()
+    host.wait_for_function("()=>state?.round?.guessClosed")
+    assert act(host,"unlock",id=ids[2])[0] == 200
+    assert act(players[2],"guess",price=480)[0] == 400
+    for page in [host,*players]:
+        r = state(page)["round"]
+        assert r["guessClosed"] and r["stage"] == 0 and "price" not in r
+    host.get_by_text("重新開放猜價",exact=True).click()
+    host.wait_for_function("()=>state?.round?.guessClosed===false")
+    assert act(players[2],"guess",price=480)[0] == 200
+    host.get_by_text("關閉猜價",exact=True).click()
+    host.get_by_text("揭曉實付",exact=True).click()
     host.wait_for_function("()=>state?.round?.stage===1")
     for page in [host,*players]:
         r = state(page)["round"]
