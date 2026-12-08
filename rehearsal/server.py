@@ -115,7 +115,7 @@ def mutate(g, who, b):
                 require(host and stage == 1,"請先揭曉實付")
                 avg, closest, feasible = result(g,r)
                 r.update(stage=2,closest=closest,feasible=sorted(feasible),average=float(avg) if avg is not None else None,
-                         king=avg is not None and avg > g["players"][r["owner"]]["price"])
+                         king=avg is not None and avg < g["players"][r["owner"]]["price"])
                 r["duel"] = dict(players=closest,votes={},turn=1) if len(closest)>1 else None
             elif a == "rps":
                 duel = r.get("duel")

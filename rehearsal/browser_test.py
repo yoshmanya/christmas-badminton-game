@@ -21,7 +21,7 @@ def image(color):
     return buf.getvalue()
 
 
-def run(browser, include_high):
+def run(browser, include_overpay):
     clients = []
     def tab(tablet=False):
         context = browser.new_context(viewport=dict(width=1024 if tablet else 390,height=844))
@@ -31,7 +31,7 @@ def run(browser, include_high):
         return page
 
     host = tab(True)
-    visual_dir = os.environ.get("PLATE_VISUAL_DIR") if include_high and browser.browser_type.name == "chromium" else None
+    visual_dir = os.environ.get("PLATE_VISUAL_DIR") if include_overpay and browser.browser_type.name == "chromium" else None
     def shot(page, name, art=None):
         if not visual_dir:
             return
@@ -101,10 +101,15 @@ def run(browser, include_high):
     for page,action,kw in [(players[1],"guess",dict(price=500)),(host,"price",{}),(host,"guesses",{}),(host,"award",dict(id=ids[1])),(host,"average",{})]:
         assert request(page,action,round_id=first,**kw)[0] == 200
     current = start(0)
+    original_media=state(players[1])["round"]
+    assert original_media["photo"].startswith("data:image/jpeg;")
+    result,thin=request(players[1],"view",known_media=original_media["media_versions"])
+    assert result==200 and "photo" not in thin["round"] and "receipt" not in thin["round"]
+    assert thin["round"]["media_versions"]==original_media["media_versions"]
     def act(page, action, **kw):
         return request(page,action,round_id=current,**kw)
     assert act(players[0],"guess",price=500)[0] == 400
-    for i,v in enumerate([500,480,520]+([700] if include_high else []),1):
+    for i,v in enumerate([500,480,520]+([300] if include_overpay else []),1):
         assert act(players[i],"guess",price=v)[0] == 200
         assert act(players[i],"guess",price=v)[0] == 200
     assert act(host,"unlock",id=ids[1])[0] == 200
@@ -135,7 +140,7 @@ def run(browser, include_high):
     host.get_by_text("撤銷本回合結算",exact=True).wait_for()
     for page in [host,*players]:
         r = state(page)["round"]
-        assert r["king"] == include_high and r["average"] == (550 if include_high else 500)
+        assert r["king"] == include_overpay and r["average"] == (450 if include_overpay else 500)
         assert r["receipt"] is None
     if visual_dir:
         players[0].locator(".winner-art").wait_for()
@@ -161,7 +166,7 @@ def run(browser, include_high):
     awards = state(host)["awards"]
     assert len(set(awards.values())) == 5 and all(k != v for k,v in awards.items())
     for c in clients: c.close()
-    print("PASS", "平均550・盤子王" if include_high else "平均500・安全","五份禮物均完成", flush=True)
+    print("PASS", "平均450・盤子王" if include_overpay else "平均500・安全","五份禮物均完成", flush=True)
 
 
 def conflict(browser):

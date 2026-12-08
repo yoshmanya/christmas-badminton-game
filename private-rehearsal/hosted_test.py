@@ -67,7 +67,7 @@ elif mode in ("run","resume"):
                 if not current.get("winner"):request("host","award",round_id=r,id=winner)
                 request("host","award",400,round_id=r,id=winner)
                 current=request("host","average",round_id=r)["round"]
-            assert current["king"]
+            assert current["average"] > 500 and current["king"] is False
             if current["receipt"] is None:
                 assert request(owner,"receipt",round_id=r,confirm=True)["round"]["receipt"]=="fixture:approved-redaction"
             print(f"PASS round {number+1}/16",flush=True)

@@ -64,6 +64,7 @@ async def run():
             await request(host,"award",400,round_id=rid,id=ids[winner])
             replay_rejections+=1
             game=await request(host,"average",round_id=rid)
+            assert game["round"]["average"]>500 and game["round"]["king"] is False
         assert game["awards"]=={ids[i]:ids[(i+1)%16] for i in range(16)}
         assert sum(e["action"]=="award" for e in game["log"])==16
         await browser.close()

@@ -86,7 +86,10 @@ export function handler({store,origin,image}){
             if(path){
               const kind=field==="photo"?"gift":"redacted";
               requireRule(path.startsWith(code+"/"+output.round.owner+"/"+kind+"/"),"圖片類別不符");
-              output.round[field]="data:image/jpeg;base64,"+binary64(await store.get(path));
+              const version=(await hash(new TextEncoder().encode(path))).slice(0,32);
+              (output.round.media_versions??={})[field]=version;
+              if(b.known_media?.[field]===version)delete output.round[field];
+              else output.round[field]="data:image/jpeg;base64,"+binary64(await store.get(path));
             }
           }
         }

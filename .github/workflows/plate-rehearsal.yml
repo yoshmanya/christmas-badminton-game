@@ -26,6 +26,8 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install Pillow==11.3.0 playwright==1.55.0 pillow-heif==1.1.0
           "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium webkit
           sudo apt-get install -y fonts-noto-cjk
+      - name: Check the plate verdict at three boundaries
+        run: node --test rehearsal/verdict.test.mjs
       - name: Start ephemeral loopback stack
         run: |
           docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 plate-local

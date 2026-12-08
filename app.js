@@ -27,7 +27,7 @@ async function api(action, extra={}) {
   try {
     const headers={"Content-Type":"application/json"};
     if(window.PLATE_API && sessionStorage.plateSession)headers["x-game-session"]=sessionStorage.plateSession;
-    const body=JSON.stringify({room:state?.room || roomInput.value.trim().toUpperCase(),known_revision:action==="view"?state?.revision:undefined,round_id:targetRound,action,...extra});
+    const body=JSON.stringify({room:state?.room || roomInput.value.trim().toUpperCase(),known_revision:action==="view"?state?.revision:undefined,known_media:state?.round?.media_versions,round_id:targetRound,action,...extra});
     const uploading=Boolean(extra.upload_id);
     let res,data;
     for(let attempt=0;;attempt++){
@@ -48,6 +48,14 @@ async function api(action, extra={}) {
     if(data.unchanged)return;
     if(data.session){sessionStorage.plateSession=data.session;delete data.session;}
     const previousRound=state?.round;
+    if(data.round?.media_versions && previousRound){
+      for(const field of ["photo","receipt"]){
+        const version=data.round.media_versions[field];
+        if(version && !Object.hasOwn(data.round,field) && previousRound.media_versions?.[field]===version){
+          data.round[field]=previousRound[field];
+        }
+      }
+    }
     state = data;
     if(sound && previousRound && data.round?.id===previousRound.id && data.round.stage>previousRound.stage)playChime(data.round.stage);
     sessionStorage.room = data.room;
@@ -201,7 +209,7 @@ function render(){
       }
     }
     if(r.stage===3){
-      el("h3","得獎者・"+name(r.winner));const result=el("h3","平均 NT$"+r.average+"・"+(r.king?"盤子王登場！":"安全下莊～"));result.className="reveal-result";
+      el("h3","得獎者・"+name(r.winner));const displayAverage=r.average===null?"沒有有效猜價":"平均 NT$"+new Intl.NumberFormat("zh-TW",{maximumFractionDigits:2}).format(r.average);const result=el("h3",displayAverage+"・"+(r.king?"盤子王登場！":"安全下莊～"));result.className="reveal-result";
       if(r.king){el("p","請戴上粉紅色盤子，準備迎接盤子羽球賽！");const art=el("img","");art.src="art/party-reveal.webp";art.alt="仔仔戴上淺粉紅龍鳳盤";art.className="winner-art";}
       if(isHost)button("撤銷本回合結算",()=>api("undo"));
       if(who===r.owner){

@@ -83,6 +83,13 @@ export function apply(g,who,b,media={}) {
   }
   g.log.push({actor:who,action:a,id:a==="award"?p:undefined,manual:a==="award"&&b.manual===true,at:new Date().toISOString()});
 }
+export function priceVerdict(actual, guesses){
+  const count=guesses.length;
+  if(!count)return {average:null,king:false};
+  const sum=guesses.reduce((a,b)=>a+b,0);
+  // Do not round before deciding: only an actual overpayment counts.
+  return {average:sum/count,king:actual*count>sum};
+}
 export function project(g,who){
   const host=who==="host";
   const out={room:g.room,who,open:g.open,paused:g.paused,awards:g.awards,players:Object.fromEntries(Object.entries(g.players).map(([id,p])=>[id,{name:p.name,ready:has(p,"price")}]))};
@@ -99,6 +106,6 @@ export function project(g,who){
   if(r.stage>=1)pub.price=gift.price;
   if(r.stage>=2)Object.assign(pub,{guesses:r.guesses,closest:r.closest,feasible:r.feasible,blocked:r.blocked,winner:r.winner});
   if(r.stage===2&&r.duel){const d=r.duel;pub.duel={players:d.players,turn:d.turn,voted:Object.keys(d.votes),victor:d.victor};}
-  if(r.stage===3){const vals=Object.values(r.guesses),sum=vals.reduce((a,b)=>a+b,0);Object.assign(pub,{average:sum/vals.length,king:sum>gift.price*vals.length,receipt:r.receipt??null});}
+  if(r.stage===3)Object.assign(pub,priceVerdict(gift.price,Object.values(r.guesses)),{receipt:r.receipt??null});
   return out;
 }
