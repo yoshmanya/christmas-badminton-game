@@ -85,19 +85,27 @@ function playChime(stage){
     tone.onended=()=>{tone.disconnect();volume.disconnect();};
   }
 }
+const photoFields=new Map();
 function input(label,type,parent=card) {
   const wrap=el("label",label,parent);
-  const node=el("input","",wrap);
-  node.type=type;
-  if(type==="file"){
-    node.accept=PlatePhoto.accept;
+  if(type!=="file"){
+    const node=el("input","",wrap);
+    node.type=type;
+    return node;
+  }
+  let fields=photoFields.get(label);
+  if(!fields){
+    const node=document.createElement("input");
+    node.type="file";node.accept=PlatePhoto.accept;
     const camera=document.createElement("input");
     camera.type="file";camera.accept=node.accept;camera.setAttribute("capture","environment");camera.hidden=true;
     camera.onchange=()=>{if(camera.files.length)node.files=camera.files;};
-    card.append(camera);
-    button("拍攝"+label,()=>camera.click()).className="camera-choice";
+    fields={node,camera};photoFields.set(label,fields);
   }
-  return node;
+  wrap.append(fields.node);
+  card.append(fields.camera);
+  button("拍攝"+label,()=>fields.camera.click()).className="camera-choice";
+  return fields.node;
 }
 let preparingPhoto=false;
 async function sendPhotos(action,fields,photos){
@@ -126,6 +134,7 @@ function render(){
     const field=label.querySelector("input");
     if(field)fields.set(label.firstChild.textContent,{field,focus:document.activeElement===field});
   }
+  if(key!==formKey)photoFields.clear();
   formKey=key;
   document.body.classList.add("in-game");
   card.replaceChildren();
@@ -168,7 +177,7 @@ function render(){
   if(r){
     const stage=el("p",["現在・猜幾元？","① 叮！實付揭曉","② 誰猜得最準？","③ 盤子飛不飛？"][r.stage]);
     stage.className="round-stage";stage.dataset.stage=String(r.stage);
-    el("h3",name(r.owner)+" 的禮物");el("img","").src=r.photo;
+    el("h3",name(r.owner)+" 的禮物");const giftPhoto=el("img","");giftPhoto.src=r.photo;giftPhoto.alt=name(r.owner)+" 的禮物照片";giftPhoto.className="round-photo";
     if(isHost && r.stage<3 && !r.winner)button("暫略這份禮物",()=>api("skip_round"));
     if(r.stage===0){
       el("p",(r.guessClosed?"猜價已關閉・":"")+"已猜 "+r.submitted.length+" 人");
@@ -191,8 +200,8 @@ function render(){
     if(r.stage===1 && isHost)button("揭曉猜價",()=>api("guesses"));
     if(r.stage>=2){
       for(const [id,v] of Object.entries(r.guesses))el("p",name(id)+" 猜 "+v+" 元");
-      el("p",r.closest.length>1?"猜拳決勝・"+r.closest.map(name).join("、"):r.closest.length?"最接近・"+name(r.closest[0]):"沒有符合資格且能完成剩餘配對的人選");
-      if(r.blocked?.length)el("p","配對衝突："+r.blocked.map(name).join("、")+" 仍是最接近的合格者。頒給此人會留下只能領自己禮物的玩家。主持人可暫略此回合換順序，或明確手動指定其他合格者。");
+      if(!r.winner)el("p",r.closest.length>1?"猜拳決勝・"+r.closest.map(name).join("、"):r.closest.length?"最接近・"+name(r.closest[0]):"沒有符合資格且能完成剩餘配對的人選");
+      if(!r.winner && r.blocked?.length)el("p","配對衝突："+r.blocked.map(name).join("、")+" 仍是最接近的合格者。頒給此人會留下只能領自己禮物的玩家。主持人可暫略此回合換順序，或明確手動指定其他合格者。");
       if(r.duel && !r.winner) {
         if(r.duel.victor)el("p","猜拳勝出・"+name(r.duel.victor));
         else {
@@ -226,7 +235,7 @@ function render(){
   }
   for(const label of card.querySelectorAll("label")){
     const previous=fields.get(label.firstChild.textContent);
-    if(previous){const current=label.querySelector("input");if(current.type==="file")current.files=previous.field.files;else current.value=previous.field.value;if(previous.focus)current.focus({preventScroll:true});}
+    if(previous){const current=label.querySelector("input");if(current.type!=="file")current.value=previous.field.value;if(previous.focus)current.focus({preventScroll:true});}
   }
 }
 if(sessionStorage.room && (!invite || invite===sessionStorage.room))api("view");

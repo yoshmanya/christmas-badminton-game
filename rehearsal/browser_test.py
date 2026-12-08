@@ -21,6 +21,13 @@ def image(color):
     return buf.getvalue()
 
 
+def visual_gift():
+    buf=io.BytesIO()
+    with Image.open(ROOT/"art"/"party-hero.webp") as im:
+        im.crop((0,606,242,788)).save(buf,"PNG")
+    return buf.getvalue()
+
+
 def run(browser, include_overpay):
     clients = []
     def tab(tablet=False):
@@ -67,10 +74,18 @@ def run(browser, include_overpay):
                 assert page.get_by_label("私人購買證明").is_visible()
                 assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth")
             page.set_viewport_size(dict(width=390,height=844))
-        if not players: shot(page,"02-玩家登記.png")
+        if not players:
+            assert page.locator('input[type=file]:visible').count()==2
+            page.evaluate("""()=>window.testPicker=document.querySelector('input[type=file][capture]')""")
+            assert request(host,"pause")[0]==200
+            page.get_by_text("休息一下",exact=False).wait_for()
+            assert page.evaluate("""()=>window.testPicker===document.querySelector('input[type=file][capture]')""")
+            assert request(host,"resume")[0]==200
+            page.get_by_text("派對進行中",exact=False).wait_for()
+            shot(page,"02-玩家登記.png")
         page.get_by_label("實付金額").fill("500")
         for label,color in [("禮物照片","green"),("私人購買證明","red")]:
-            sample=dict(name="合成.png",mimeType="image/png",buffer=image(color))
+            sample=dict(name="合成.png",mimeType="image/png",buffer=visual_gift() if visual_dir and label=="禮物照片" else image(color))
             if label=="禮物照片":
                 with page.expect_file_chooser() as picker:
                     page.get_by_role("button",name="拍攝禮物照片",exact=True).click()
