@@ -35,7 +35,7 @@ jobs:
           docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 plate-local
           supabase start --network-id plate-local > "$RUNNER_TEMP/start.log" 2>&1 || { echo 'Local Supabase startup failed'; docker ps -a --format '{{.Names}} {{.Status}}'; exit 1; }
           python rehearsal/check_ports.py
-          printf '%s\n' 'GAME_SITE_ORIGIN=http://127.0.0.1:8173' > "$RUNNER_TEMP/plate.env"
+          printf '%s\n' 'GAME_SITE_ORIGIN=http://127.0.0.1:8173' 'PLATE_CLI_FIXTURE=1' > "$RUNNER_TEMP/plate.env"
           supabase functions serve plate-game --env-file "$RUNNER_TEMP/plate.env" > "$RUNNER_TEMP/function.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/plate-function.pid"
           for i in {1..16}; do

@@ -7,7 +7,7 @@ const hint = document.querySelector("#entry-hint");
 const host = document.createElement("button");
 host.textContent = "主持人開房";
 host.className = "host-entry";
-card.append(host);
+if(!invite || !window.PLATE_PUBLISHABLE_KEY)card.append(host);
 roomInput.value = new URL(location.href).searchParams.get("room") || sessionStorage.room || "";
 let state, busy = false, signature = "", sound = false;
 const statusLine = document.createElement("p");
@@ -19,15 +19,19 @@ function el(tag, text, parent=card) {
   parent.append(node);
   return node;
 }
-async function api(action, extra={}, quiet=false) {
+async function api(action, extra={}, quiet=false, hostPass="") {
   const targetRound=state?.round?.id;
   if(action==="view" && (busy||preparingPhoto))return;
   while(busy)await new Promise(resolve=>setTimeout(resolve,25));
   busy = true;
   try {
     const headers={"Content-Type":"application/json"};
-    if(window.PLATE_API && sessionStorage.plateSession)headers["x-game-session"]=sessionStorage.plateSession;
-    const body=JSON.stringify({room:state?.room || roomInput.value.trim().toUpperCase(),known_revision:action==="view"?state?.revision:undefined,known_media:state?.round?.media_versions,round_id:targetRound,action,...extra});
+    if(window.PLATE_PUBLISHABLE_KEY)headers.apikey=window.PLATE_PUBLISHABLE_KEY;
+    if(hostPass)headers["x-host-pass"]=hostPass;
+    const room=state?.room || roomInput.value.trim().toUpperCase();
+    if(window.PLATE_API && room===sessionStorage.room && !["create","join"].includes(action) && sessionStorage.plateSession)
+      headers["x-game-session"]=sessionStorage.plateSession;
+    const body=JSON.stringify({room,known_revision:action==="view"?state?.revision:undefined,known_media:state?.round?.media_versions,round_id:targetRound,action,...extra});
     const uploading=Boolean(extra.upload_id);
     let res,data;
     for(let attempt=0;;attempt++){
@@ -125,7 +129,21 @@ nameField.setAttribute("aria-label","玩家名字");
 nameField.maxLength=24;
 nameField.placeholder="讓球友認得你～";
 document.querySelector("#join-btn").onclick=()=>api("join",{name:nameField.value});
-host.onclick=()=>api("create");
+const hostPassInput=window.PLATE_PUBLISHABLE_KEY && !invite?input("主持開房通行證","password"):null;
+if(hostPassInput){
+  hostPassInput.autocomplete="off";
+  hostPassInput.parentElement.hidden=true;
+}
+host.onclick=()=>{
+  if(hostPassInput && !hostPassInput.value){
+    hostPassInput.parentElement.hidden=false;
+    hostPassInput.focus();
+    return;
+  }
+  const pass=hostPassInput?.value || "";
+  if(hostPassInput)hostPassInput.value="";
+  return api("create",{},false,pass);
+};
 hint.textContent=invite?"房號帶好了，報上名字就出發！":"填房號、報上名字，就能入場～";
 let formKey="",editGift=false;
 function render(){

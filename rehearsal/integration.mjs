@@ -32,7 +32,10 @@ if(access.a||access.b)throw Error("RPC 權限不符");
 await db.exec("set role service_role");
 const localKey=crypto.randomUUID();
 const decode=decoder(jpeg,PNG);
-const edge=handler({origin,store:supabaseStore(origin,localKey),image:(bytes,kind)=>decode(Buffer.from(bytes),kind)});
+const pagePort=process.env.PLATE_TEST_PAGE_PORT;
+if(pagePort&&!/^\d{1,5}$/.test(pagePort))throw Error("無效本機網頁埠");
+const pageOrigin=pagePort?"http://127.0.0.1:"+pagePort:origin;
+const edge=handler({origin:pageOrigin,authorizeCreate:pagePort?(pass=>Boolean(pass&&pass===process.env.PLATE_TEST_HOST_PASS)):undefined,store:supabaseStore(origin,localKey),image:(bytes,kind)=>decode(Buffer.from(bytes),kind)});
 let deno;
 if(process.env.DENO_BIN){
   const staging=resolve(folder,"deno");
@@ -60,6 +63,7 @@ const server=http.createServer(async(req,res)=>{
     const internal=path.startsWith("/rest/")||path.startsWith("/storage/");
     if(guard&&!internal&&await guard(req,res))return;
     if(!guard&&path==="/functions/v1/plate-game"){
+      if(pagePort && req.method!=="OPTIONS" && req.headers.apikey!=="sb_publishable_loopback_fixture"){res.writeHead(401);res.end();return;}
       const opts={method:req.method,headers:req.headers};
       if(req.method==="POST")opts.body=await body(req);
       const out=deno?await fetch("http://127.0.0.1:8174",opts):await edge(new Request(url,opts));res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;

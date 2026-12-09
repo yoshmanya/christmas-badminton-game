@@ -55,3 +55,21 @@ HEIC 優先使用瀏覽器內建解碼，無法解碼時才載入 heic-to 1.6.7�
 部署時需套用第三份 migration，僅將遊戲的既定私有 bucket 上限調整到 2 MB。伺服器以 JPEG／PNG 內容、位元組數與像素數作為最後驗證；HEIC、HEIF、WebP 的轉檔發生在手機上。暫時性的連線或服務錯誤共嘗試三次，使用同一請求識別碼；伺服器依照片內容與識別碼避免重複登記，並重用該次上傳的物件路徑。
 
 `rehearsal/photo_test.py` 用 Pixel 7/Chromium 與 iPhone 13/WebKit 的瀏覽器設定驗證不同格式、JPEG EXIF 方向、壓縮及伺服器已收到而客戶端失去回應時的自動重試。這是瀏覽器模擬，不代替實體 iPhone、Android 相簿及相機驗收。
+
+## 免 GitHub 的玩家入口（2026-12-09 本機驗收）
+
+沿用 Pages 專案網站的 `/christmas-badminton-game/` 子路徑。主持畫面在瀏覽器產生 QR，內容只有目前頁面路徑及 `?room=六位房號`。掃碼者填名字後取得該房的玩家工作階段。同一分頁刷新會從 sessionStorage 恢復；關閉分頁、清除網站資料或跨裝置恢復尚未涵蓋。兩項公開設定目前均留空。
+
+核准上線時，在前端設定 HTTPS Function URL（PLATE_API）及 Supabase 的 sb_publishable_ 公用金鑰（PLATE_PUBLISHABLE_KEY），並設定活動標示 PLATE_RELEASE=true。瀏覽器使用 apikey 標頭。公用金鑰只識別應用，各房間的讀寫仍由 Function 驗證 x-game-session。在服務端配置隨機高強度 PLATE_HOST_PASS 及 GAME_SITE_ORIGIN（僅 origin）；主持另行取得開房通行證並在根入口輸入。通行證每次輸入後清空，僅開房請求使用。活動環境不得設定 PLATE_LOOPBACK_TEST 或 PLATE_CLI_FIXTURE。既有 v7 未經此介面驗證，勿直接以其 URL 取代本分支的 Function。
+
+在有 Node、Playwright 和 Chromium 的機器上執行：
+
+```sh
+npm ci --prefix rehearsal
+CHROMIUM_PATH=/path/to/chromium python rehearsal/pages_entry_test.py
+node --test rehearsal/verdict.test.mjs
+```
+
+實測採兩個不同 loopback origin、真實 Chromium 頁面、分支的 handler、PGlite 以及合成公用金鑰。兩個主持工作階段建立兩房，一個全新手機工作階段讀取實際 QR 解碼內容並加入。測試檢查同分頁刷新後玩家 ID、房號均相同，跨房讀取、玩家暫停與只持公用金鑰及玩家身分開房均遭拒。瀏覽器沒有連到 GitHub 或任何外站。
+
+此驗收未對正式 Pages、Supabase Gateway 或實體裝置發送遊戲請求。仍需核准發布來源與正式後端設定，實測 HTTPS Pages 對託管 Function 的 CORS、公開金鑰與角色分離，再以實體平板、iPhone 和 Android 驗證相機掃描、系統開啟連結、刷新及切換網路。GitHub Pages 專案網站及 Supabase 公用金鑰行為參見 [GitHub Pages 說明](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) 與 [Supabase API keys](https://supabase.com/docs/guides/api/api-keys)。

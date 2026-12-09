@@ -11,9 +11,9 @@ function bytes(s,max){
 function binary64(data){
   let s="";for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));return btoa(s);
 }
-export function handler({store,origin,image}){
+export function handler({store,origin,image,authorizeCreate}){
   return async req=>{
-    const headers={"Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type,x-game-session,apikey,authorization","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+    const headers={"Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type,x-game-session,x-host-pass,apikey,authorization","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
     const reply=(v,status=200)=>Response.json(v,{status,headers});
     try{
       if(req.headers.has("origin")&&req.headers.get("origin")!==origin)return reply({error:"來源不符"},403);
@@ -24,6 +24,7 @@ export function handler({store,origin,image}){
       for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>3500000){await reader.cancel();return reply({error:"圖片過大"},413);}chunks.push(value);}
       const b=JSON.parse(await new Blob(chunks).text());
       requireRule(b&&typeof b==="object","格式錯誤");
+      if(b.action==="create" && authorizeCreate && !authorizeCreate(req.headers.get("x-host-pass")))return reply({error:"主持開房通行證無效"},403);
       const isNew=["create","join"].includes(b.action);
       const session=isNew?fresh():req.headers.get("x-game-session");
       requireRule(typeof session==="string"&&/^[0-9a-f]{64}$/.test(session),"請重新加入");
