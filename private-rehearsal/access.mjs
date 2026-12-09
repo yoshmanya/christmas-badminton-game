@@ -2,34 +2,34 @@ import {apply,project,room,RuleError} from "../supabase/functions/plate-game/eng
 
 const fields={
   create:[],join:[],view:[],gift:["price"],start:["id"],guess:["round_id","price"],
-  unlock:["round_id","id"],price:["round_id"],guesses:["round_id"],award:["round_id","id","manual"],
+  close_guesses:["round_id"],open_guesses:["round_id"],unlock:["round_id","id"],price:["round_id"],guesses:["round_id"],award:["round_id","id","manual"],
   average:["round_id"],undo:["round_id"],receipt:["round_id","confirm"],pause:[],resume:[],open:[],close:[],
   skip_round:["round_id"],correct:["round_id","price"],reopen:["round_id"],rps:["round_id","turn","hand"]
 };
 const fixtures={photo:"fixture:wrapped-gift",original:"fixture:private-original",proofDigest:"original"};
-function valid(b){
+function valid(b,media){
   if(!b||Array.isArray(b)||typeof b.action!=="string"||!Object.hasOwn(fields,b.action))return false;
-  if(!Object.keys(b).every(k=>k==="action"||fields[b.action].includes(k)))return false;
+  if(!Object.keys(b).every(k=>k==="action"||(fields[b.action].includes(k)||media?.accepts(b,k))))return false;
   return fields[b.action].every(k=>{
     if(k==="manual")return b.manual===undefined||typeof b.manual==="boolean";
     if(k==="confirm")return b.confirm===true;
-    if(k==="price")return [480,500,520,550,700].includes(b.price);
+    if(k==="price")return [450,480,500,520,550,700].includes(b.price);
     if(k==="id")return typeof b.id==="string"&&/^P\d{3}$/.test(b.id);
     if(k==="round_id")return typeof b.round_id==="string"&&/^[0-9a-f-]{36}$/.test(b.round_id);
     if(k==="turn")return Number.isSafeInteger(b.turn)&&b.turn>0;
     return ["石頭","剪刀","布"].includes(b.hand);
   });
 }
-async function smallBody(req){
+async function smallBody(req,limit){
   const reader=req.body?.getReader();
   if(!reader)return null;
   const chunks=[];let size=0;
   for(;;){const {done,value}=await reader.read();if(done)break;
-    size+=value.length;if(size>1024){await reader.cancel();return null;}chunks.push(value);}
+    size+=value.length;if(size>limit){await reader.cancel();return null;}chunks.push(value);}
   try{return JSON.parse(await new Blob(chunks).text());}catch{return null;}
 }
 const reply=(status,body={})=>Response.json(body,{status,headers:{"cache-control":"no-store"}});
-export function privateApi(rpc){
+export function privateApi(rpc,media){
   return async req=>{
     if(req.method!=="POST"||new URL(req.url).search)return reply(403);
     const key=req.headers.get("x-rehearsal-pass");
@@ -39,7 +39,8 @@ export function privateApi(rpc){
     try{
       let snap=await rpc(hash,"admit");
       if(snap.status!==200)return reply(snap.status);
-      const b=await smallBody(req);if(!valid(b))return reply(400);
+      const b=await smallBody(req,media?8192:1024);if(!valid(b,media))return reply(400);
+      let stored=false;
       for(let i=0;i<32;i++){
         const {actor,game,revision}=snap;
         let g=game;
@@ -54,7 +55,9 @@ export function privateApi(rpc){
             g.players[actor]??={name:"彩排球友 "+actor.slice(1)};
           }else{
             if(actor!=="host"&&!Object.hasOwn(g.players,actor))return reply(403);
-            apply(g,actor,b,b.action==="gift"?fixtures:{digest:"redacted",replacement:"fixture:approved-redaction"});
+            const object=media?media.describe(actor,b):(b.action==="gift"?fixtures:{digest:"redacted",replacement:"fixture:approved-redaction"});
+            apply(g,actor,b,object);
+            if(media&&!stored&&(b.action==="gift"||b.action==="receipt")){await media.put(actor,b);stored=true;}
           }
         }
         if(b.action!=="view"){
@@ -66,7 +69,8 @@ export function privateApi(rpc){
           }
           if(write.status!==200)return reply(write.status);
         }
-        return reply(200,project(g,actor));
+        const view=project(g,actor);
+        return reply(200,media?await media.render(view):view);
       }
       return reply(409);
     }catch(err){return reply(err instanceof RuleError?400:503);}
