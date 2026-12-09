@@ -1,3 +1,4 @@
+import {privateEntry} from "./private-entry.mjs";
 import {spawn} from "node:child_process";
 import pg from "pg";
 import http from "node:http";
@@ -12,8 +13,10 @@ import {decoder} from "../supabase/functions/plate-game/image.mjs";
 import {supabaseStore} from "../supabase/functions/plate-game/storage.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const port=Number(process.argv[2]||8172), origin="http://127.0.0.1:"+port;
+if(process.env.CODESPACE_NAME&&!process.env.PLATE_PRIVATE_SEATS)throw Error("Codespace 需使用私密配對入口");
 const folder=process.argv[3];if(!folder)throw Error("請指定獨立彩排資料夾");
 await mkdir(folder,{recursive:true});
+if(process.env.PLATE_PRIVATE_SEATS&&(process.env.DENO_BIN||process.env.PLATE_NATIVE_TEST==="1"))throw Error("私密模式只接受隔離資料夾");
 const native=process.env.PLATE_NATIVE_TEST==="1";
 const client=native?new pg.Client({host:"127.0.0.1",port:55439,user:"plate_test",database:"postgres"}):null;
 if(client)await client.connect();
@@ -47,13 +50,16 @@ if(process.env.DENO_BIN){
   }
   if(!ready)throw Error("Deno 啟動逾時");
 }
+const guard=process.env.PLATE_PRIVATE_SEATS?await privateEntry(process.env.PLATE_PRIVATE_SEATS,port,edge):null;
 const prefix="/christmas-badminton-game/";
 const assets=new Map(["index.html","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-reveal.webp","vendor/qrcode.js","game-config.js"].map(x=>[x,resolve(root,x)]));
 async function body(req){const chunks=[];for await(const data of req)chunks.push(data);return Buffer.concat(chunks);}
 const server=http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,origin),path=url.pathname;
-    if(path==="/functions/v1/plate-game"){
+    const internal=path.startsWith("/rest/")||path.startsWith("/storage/");
+    if(guard&&!internal&&await guard(req,res))return;
+    if(!guard&&path==="/functions/v1/plate-game"){
       const opts={method:req.method,headers:req.headers};
       if(req.method==="POST")opts.body=await body(req);
       const out=deno?await fetch("http://127.0.0.1:8174",opts):await edge(new Request(url,opts));res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;
