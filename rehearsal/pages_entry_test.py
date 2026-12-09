@@ -1,4 +1,5 @@
 """Exercise the Pages project path and a distinct loopback Edge origin."""
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -30,21 +31,29 @@ class Pages(BaseHTTPRequestHandler):
         self.send_header("Content-Type",{".js":"text/javascript",".html":"text/html;charset=utf-8",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp"}[Path(name).suffix])
         self.end_headers();self.wfile.write(data)
 
-with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0),Pages) as server:
+with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0),Pages) as server, ExitStack() as stack:
     origin=f"http://127.0.0.1:{server.server_port}"
     with ThreadingHTTPServer(("127.0.0.1",0),Pages) as reserve:api_port=reserve.server_port
     api=f"http://127.0.0.1:{api_port}/functions/v1/plate-game"
     password=secrets.token_urlsafe(32)
-    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-    proc=subprocess.Popen(["node",ROOT/"rehearsal/integration.mjs",str(api_port),folder],env={**os.environ,"PLATE_TEST_PAGE_PORT":str(server.server_port),"PLATE_TEST_HOST_PASS":password})
-    try:
+    launch_args=["--no-sandbox"]
+    real=os.getenv("PLATE_HTTPS_STACK")=="1"
+    if real:
+        from pages_tls import start_stack
+        origin,api,KEY,pin=start_stack(stack,server,folder,password)
+        launch_args.append("--ignore-certificate-errors-spki-list="+pin)
+    else:
+        proc=subprocess.Popen(["node",ROOT/"rehearsal/integration.mjs",str(api_port),folder],env={**os.environ,"PLATE_TEST_PAGE_PORT":str(server.server_port),"PLATE_TEST_HOST_PASS":password})
+        stack.callback(proc.wait);stack.callback(proc.terminate)
         for _ in range(300):
             if proc.poll() is not None:raise RuntimeError("API 啟動失敗")
             try:
                 with urlopen(api.rsplit("/functions/",1)[0]+PREFIX):break
             except OSError:time.sleep(.1)
+    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+    try:
         with sync_playwright() as pw:
-            browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),args=["--no-sandbox"])
+            browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),args=launch_args)
             urls=set()
             def page(width):
                 ctx=browser.new_context(viewport={"width":width,"height":844})
@@ -75,6 +84,15 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
             assert who!="host"
             guest.reload();guest.get_by_label("實付金額").wait_for()
             assert guest.evaluate("state.who")==who and guest.evaluate("state.room")==room
+            if real:
+                from browser_test import image
+                from pages_tls import verify_storage
+                guest.get_by_label("實付金額").fill("500")
+                for label,color in [("禮物照片","green"),("私人購買證明","red")]:
+                    guest.get_by_label(label,exact=True).set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":image(color)})
+                guest.get_by_role("button",name="登記禮物").click()
+                guest.wait_for_function("()=>state.players[state.who].ready")
+                verify_storage(room,who)
             second=create(); other=second.evaluate("state.room")
             assert other!=room
             def denial(action,target):
@@ -87,4 +105,4 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
             browser.close()
             print("PASS decoded QR contains only Pages path and room; fresh guest joined without GitHub; same-tab reload restored identity; foreign room read, player pause and uncredentialed create denied")
     finally:
-        proc.terminate();proc.wait();server.shutdown()
+        server.shutdown()
