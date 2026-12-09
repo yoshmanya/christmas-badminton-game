@@ -37,17 +37,18 @@ export async function privateEntry(file,port,edge){
     if(Date.now()>=expires){fail(res,403,"彩排已結束");return true;}
     if(req.url==="/pair"&&req.method==="POST"){
       if(req.headers.origin!==origin){fail(res,403,"來源不符");return true;}
-      let key;try{key=new URLSearchParams(await small(req,200)).get("pass");}catch{}
+      let key,invite;try{const fields=new URLSearchParams(await small(req,200));key=fields.get("pass");invite=fields.get("room");}catch{}
       const seat=key&&passes.get(digest(key));if(!seat){fail(res,403,"通行證無效");return true;}
       if(seat.ticket)tickets.delete(seat.ticket);
       const ticket=randomBytes(32).toString("hex");seat.ticket=digest(ticket);tickets.set(seat.ticket,seat);
-      res.writeHead(303,{"location":base,"set-cookie":"plate_pair="+ticket+"; HttpOnly; SameSite=Strict; Path=/"+(cs?"; Secure":"")});res.end();return true;
+      res.writeHead(303,{"location":base+(invite&&/^[A-F0-9]{6}$/.test(invite)?"?room="+invite:""),"set-cookie":"plate_pair="+ticket+"; HttpOnly; SameSite=Strict; Path=/"+(cs?"; Secure":"")});res.end();return true;
     }
     const cookie=(req.headers.cookie||"").match(/(?:^|;\s*)plate_pair=([0-9a-f]{64})(?:;|$)/);
     const seat=cookie&&tickets.get(digest(cookie[1]));
     if(!seat){
-      if(req.method==="GET"&&req.url===base){
-        res.writeHead(200,{"content-type":"text/html;charset=utf-8","Referrer-Policy":"same-origin"});res.end('<!doctype html><html lang="zh-Hant"><meta name="viewport" content="width=device-width,initial-scale=1"><title>私人彩排配對</title><h1>私人彩排配對</h1><form action="/pair" method="post" autocomplete="off"><label>限時通行證<input name="pass" type="password" maxlength="64" required></label><button>配對裝置</button></form>');return true;
+      const invite=req.url.startsWith(base+"?room=")?req.url.slice((base+"?room=").length):"";
+      if(req.method==="GET"&&(req.url===base||/^[A-F0-9]{6}$/.test(invite))){
+        res.writeHead(200,{"content-type":"text/html;charset=utf-8","Referrer-Policy":"same-origin"});res.end('<!doctype html><html lang="zh-Hant"><meta name="viewport" content="width=device-width,initial-scale=1"><title>私人彩排配對</title><h1>私人彩排配對</h1><form action="/pair" method="post" autocomplete="off"><label>限時通行證<input name="pass" type="password" maxlength="64" required></label><input type="hidden" name="room" value="'+invite+'"><button>配對裝置</button></form>');return true;
       }fail(res,403,"請先配對");return true;
     }
     if(req.url.split("?")[0]!=="/functions/v1/plate-game")return false;

@@ -32,7 +32,8 @@ def run(engine,folder):
             return page.evaluate("""async b=>{const r=await fetch('/functions/v1/plate-game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});return [r.status,await r.json()]}""",body)
         for i,page in enumerate(pages):
             page.on("request",lambda req:seen.append(req.url))
-            page.goto(URL)
+            page.goto(URL if i==0 else URL+"?room="+room)
+            page.get_by_label("限時通行證").wait_for()
             assert page.get_by_text("主持人開房",exact=True).count()==0
             assert page.request.get(URL+"app.js").status==403
             for action in ["create","join","gift","guess","award","receipt"]:
@@ -42,12 +43,13 @@ def run(engine,folder):
             assert result.value.status==303,("pair",result.value.status)
             assert page.request.get(URL+"app.js").status==200,"paired asset denied"
             page.get_by_text("主持人開房",exact=True).wait_for()
+            if i==0:
+                click(page,"主持人開房");page.get_by_text("主持平板",exact=True).wait_for()
+                room=page.evaluate("()=>sessionStorage.room")
+            else:assert page.locator("#room-code").input_value()==room
         host,owner,player=pages
         assert post(player,{"action":"create"})[0]==403
-        click(host,"主持人開房");host.get_by_text("主持平板",exact=True).wait_for()
-        room=host.evaluate("()=>sessionStorage.room")
         for page in [owner,player]:
-            page.locator("#room-code").fill(room)
             page.get_by_label("玩家名字").fill("合成球友")
             page.locator("#join-btn").click()
             page.get_by_label("實付金額").fill("500")
