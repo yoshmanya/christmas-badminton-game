@@ -60,7 +60,7 @@ HEIC 優先使用瀏覽器內建解碼，無法解碼時才載入 heic-to 1.6.7�
 
 沿用 Pages 專案網站的 `/christmas-badminton-game/` 子路徑。主持畫面在瀏覽器產生 QR，內容只有目前頁面路徑及 `?room=六位房號`。掃碼者填名字後取得該房的玩家工作階段。同一分頁刷新會從 sessionStorage 恢復；關閉分頁、清除網站資料或跨裝置恢復尚未涵蓋。兩項公開設定目前均留空。
 
-核准上線時，在前端設定 HTTPS Function URL（PLATE_API）及 Supabase 的 sb_publishable_ 公用金鑰（PLATE_PUBLISHABLE_KEY），並設定活動標示 PLATE_RELEASE=true。瀏覽器使用 apikey 標頭。公用金鑰只識別應用，各房間的讀寫仍由 Function 驗證 x-game-session。在服務端配置隨機高強度 PLATE_HOST_PASS 及 GAME_SITE_ORIGIN（僅 origin）；主持另行取得開房通行證並在根入口輸入。通行證每次輸入後清空，僅開房請求使用。活動環境不得設定 PLATE_LOOPBACK_TEST 或 PLATE_CLI_FIXTURE。既有 v7 未經此介面驗證，勿直接以其 URL 取代本分支的 Function。
+核准上線時，在前端設定 HTTPS Function URL（PLATE_API）及 Supabase 的 sb_publishable_ 公用金鑰（PLATE_PUBLISHABLE_KEY），並設定活動標示 PLATE_RELEASE=true。瀏覽器使用 apikey 標頭。公用金鑰只識別應用，各房間的讀寫仍由 Function 驗證 x-game-session。在服務端配置隨機高強度 PLATE_HOST_PASS 、相同的 PLATE_PUBLISHABLE_KEY 及 GAME_SITE_ORIGIN（僅 origin）；主持另行取得開房通行證並在根入口輸入。通行證每次輸入後清空，僅開房請求使用。活動環境不得設定 PLATE_LOOPBACK_TEST 或 PLATE_CLI_FIXTURE。既有 v7 未經此介面驗證，勿直接以其 URL 取代本分支的 Function。
 
 在有 Node、Playwright 和 Chromium 的機器上執行：
 

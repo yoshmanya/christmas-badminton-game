@@ -30,6 +30,8 @@ jobs:
         run: node --test rehearsal/verdict.test.mjs
       - name: Private game page on Chromium and WebKit (loopback only)
         run: python rehearsal/private_page_test.py
+      - name: Verify the QR and guest entry at the Pages project path
+        run: python rehearsal/pages_entry_test.py
       - name: Start ephemeral loopback stack
         run: |
           docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 plate-local

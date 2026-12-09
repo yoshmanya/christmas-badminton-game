@@ -11,13 +11,14 @@ function bytes(s,max){
 function binary64(data){
   let s="";for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));return btoa(s);
 }
-export function handler({store,origin,image,authorizeCreate}){
+export function handler({store,origin,image,authorizeCreate,authorizeApp}){
   return async req=>{
     const headers={"Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type,x-game-session,x-host-pass,apikey,authorization","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
     const reply=(v,status=200)=>Response.json(v,{status,headers});
     try{
       if(req.headers.has("origin")&&req.headers.get("origin")!==origin)return reply({error:"來源不符"},403);
       if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+      if(authorizeApp && !authorizeApp(req.headers.get("apikey")))return reply({error:"入口設定有誤"},401);
       if(req.method!=="POST")return reply({error:"請使用 POST"},405);
       const reader=req.body?.getReader();requireRule(reader,"缺少資料");
       const chunks=[];let size=0;

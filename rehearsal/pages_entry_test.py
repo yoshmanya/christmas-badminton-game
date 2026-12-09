@@ -79,6 +79,7 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
             assert other!=room
             def denial(action,target):
                 return guest.evaluate("""async ([action,room])=>{const r=await fetch(PLATE_API,{method:'POST',headers:{'content-type':'application/json',apikey:PLATE_PUBLISHABLE_KEY,'x-game-session':sessionStorage.plateSession},body:JSON.stringify({action,room})});return [r.status,Object.keys(await r.json())]}""",[action,target])
+            assert guest.evaluate("""async ()=>{const r=await fetch(PLATE_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'join',room:state.room,name:'無入口設定'})});return r.status}""")==401
             assert denial("view",other)==[400,["error"]]
             assert denial("pause",room)==[400,["error"]]
             assert denial("create",room)==[403,["error"]]
