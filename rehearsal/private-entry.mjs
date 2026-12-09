@@ -29,14 +29,17 @@ export async function privateEntry(file,port,edge){
   const origin=cs?"https://"+cs+"-"+port+".app.github.dev":"http://127.0.0.1:"+port;
   const tickets=new Map();let room;
   return async(req,res)=>{
-    if(req.headers.host!==new URL(origin).host && req.headers.host!=="127.0.0.1:"+port){fail(res,403,"入口不符");return true;}
+    // Codespaces rewrites Host and Origin to localhost; keep exact private port and same-origin checks.
+    const routed=Boolean(cs && req.headers.host==="localhost:"+port && req.headers["x-forwarded-host"]===new URL(origin).host && req.headers["x-forwarded-proto"]==="https");
+    const sameOrigin=req.headers.origin===origin || (routed && req.headers.origin==="https://localhost:"+port && req.headers["sec-fetch-site"]==="same-origin");
+    if(!routed && req.headers.host!==new URL(origin).host && req.headers.host!=="127.0.0.1:"+port){fail(res,403,"入口不符");return true;}
     if(cs){let ok=false;try{const {stdout}=await exec("gh",["codespace","ports","-c",cs,"--json","sourcePort,visibility"],{timeout:5000});ok=JSON.parse(stdout).some(p=>Number(p.sourcePort)===port&&p.visibility==="private");}catch{}
       if(!ok){fail(res,403,"無法核實私人埠");return true;}}
     res.setHeader("Cache-Control","no-store");res.setHeader("Referrer-Policy","no-referrer");
     res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     if(Date.now()>=expires){fail(res,403,"彩排已結束");return true;}
     if(req.url==="/pair"&&req.method==="POST"){
-      if(req.headers.origin!==origin){fail(res,403,"來源不符");return true;}
+      if(!sameOrigin){fail(res,403,"來源不符");return true;}
       let key,invite;try{const fields=new URLSearchParams(await small(req,200));key=fields.get("pass");invite=fields.get("room");}catch{}
       const seat=key&&passes.get(digest(key));if(!seat){fail(res,403,"通行證無效");return true;}
       if(seat.ticket)tickets.delete(seat.ticket);
@@ -52,7 +55,7 @@ export async function privateEntry(file,port,edge){
       }fail(res,403,"請先配對");return true;
     }
     if(req.url.split("?")[0]!=="/functions/v1/plate-game")return false;
-    if(req.url!=="/functions/v1/plate-game"||req.method!=="POST"||req.headers.origin!==origin){fail(res,403,"來源不符");return true;}
+    if(req.url!=="/functions/v1/plate-game"||req.method!=="POST"||!sameOrigin){fail(res,403,"來源不符");return true;}
     if(Date.now()>=seat.until){seat.until=Date.now()+60000;seat.burst=0;}
     if(++seat.burst>90||++seat.count>3000){fail(res,429,"已達彩排用量");return true;}
     let b;try{b=JSON.parse(await small(req,70000));if(!b||typeof b.action!=="string")throw Error();
