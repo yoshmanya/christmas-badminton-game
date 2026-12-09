@@ -3,12 +3,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import httpx
 import json
+import os
 import sys
 import time
 
 base=Path(sys.argv[1])
 mode=sys.argv[2]
-endpoint="https://ykrfipdvpfvnqyagpgew.supabase.co/functions/v1/plate-media-1209"
+slot=os.environ.get("PLATE_MEDIA_CASE","media")
+assert slot in ("ui","media") and (slot=="media" or mode in ("before","closed"))
+endpoint=f"https://ykrfipdvpfvnqyagpgew.supabase.co/functions/v1/plate-{slot}-1209"
 client=httpx.Client(timeout=50,limits=httpx.Limits(max_connections=20,max_keepalive_connections=20,keepalive_expiry=120))
 samples=json.loads(Path(__file__).with_name("samples.json").read_text())
 actors=["host",*(f"P{i:03}" for i in range(1,17))]
