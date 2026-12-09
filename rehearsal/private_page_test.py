@@ -37,7 +37,10 @@ def run(engine,folder):
             assert page.request.get(URL+"app.js").status==403
             for action in ["create","join","gift","guess","award","receipt"]:
                 assert post(page,{"action":action})[0]==403
-            page.get_by_label("限時通行證").fill(tokens[i]);click(page,"配對裝置")
+            page.get_by_label("限時通行證").fill(tokens[i])
+            with page.expect_response(lambda r:r.url=="http://127.0.0.1:8176/pair") as result:click(page,"配對裝置")
+            assert result.value.status==303,("pair",result.value.status)
+            assert page.request.get(URL+"app.js").status==200,"paired asset denied"
             page.get_by_text("主持人開房",exact=True).wait_for()
         host,owner,player=pages
         assert post(player,{"action":"create"})[0]==403

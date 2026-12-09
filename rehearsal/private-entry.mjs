@@ -47,7 +47,7 @@ export async function privateEntry(file,port,edge){
     const seat=cookie&&tickets.get(digest(cookie[1]));
     if(!seat){
       if(req.method==="GET"&&req.url===base){
-        res.writeHead(200,{"content-type":"text/html;charset=utf-8"});res.end('<!doctype html><html lang="zh-Hant"><meta name="viewport" content="width=device-width,initial-scale=1"><title>私人彩排配對</title><h1>私人彩排配對</h1><form action="/pair" method="post" autocomplete="off"><label>限時通行證<input name="pass" type="password" maxlength="64" required></label><button>配對裝置</button></form>');return true;
+        res.writeHead(200,{"content-type":"text/html;charset=utf-8","Referrer-Policy":"same-origin"});res.end('<!doctype html><html lang="zh-Hant"><meta name="viewport" content="width=device-width,initial-scale=1"><title>私人彩排配對</title><h1>私人彩排配對</h1><form action="/pair" method="post" autocomplete="off"><label>限時通行證<input name="pass" type="password" maxlength="64" required></label><button>配對裝置</button></form>');return true;
       }fail(res,403,"請先配對");return true;
     }
     if(req.url.split("?")[0]!=="/functions/v1/plate-game")return false;
