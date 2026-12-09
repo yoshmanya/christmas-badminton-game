@@ -57,6 +57,7 @@ async function api(action, extra={}) {
       }
     }
     state = data;
+    if(action==="gift")editGift=false;
     if(sound && previousRound && data.round?.id===previousRound.id && data.round.stage>previousRound.stage)playChime(data.round.stage);
     sessionStorage.room = data.room;
     if(action!=="view")statusLine.textContent = action==="gift"?"✓ 禮物已登記，等主持人開局！":action==="receipt"?"✓ 遮蔽版購買證明已公開。":"";
@@ -126,7 +127,7 @@ nameField.placeholder="讓球友認得你～";
 document.querySelector("#join-btn").onclick=()=>api("join",{name:nameField.value});
 host.onclick=()=>api("create");
 hint.textContent=invite?"房號帶好了，報上名字就出發！":"填房號、報上名字，就能入場～";
-let formKey="";
+let formKey="",editGift=false;
 function render(){
   const key=[state.room,state.who,state.round?.id,state.round?.stage].join("/");
   const fields=new Map();
@@ -162,8 +163,13 @@ function render(){
     const inviteLink=el("a","開啟玩家加入頁");inviteLink.href=link.href;
     el("p","讓球友掃碼入場～");
   }
-  if(!r && !isHost && state.open){
-    if(players[who]?.ready)el("p","禮物已登記，可在開局前重新送出修正。");
+  if(!r && !isHost && players[who]?.ready && !editGift){
+    el("h3","🎄 遊戲大廳");
+    const waiting=el("p","禮物已登記，可在開局前重新送出修正。");
+    waiting.before(statusLine);
+    el("p",state.paused?"中場休息一下～":"等主持人開局，這頁會自動更新。");
+    if(state.open)button("修改禮物資料",()=>{editGift=true;statusLine.textContent="";render();});
+  } else if(!r && !isHost && state.open){
     el("p","各可選 30 MB 內的照片，系統自動轉檔與壓縮。").className="hint";
     const price=input("實付金額","number"),gift=input("禮物照片","file"),proof=input("私人購買證明","file");
     const register=button("登記禮物",async()=>{
@@ -172,6 +178,7 @@ function render(){
       finally{register.disabled=false;}
     });
     register.after(statusLine);
+    if(players[who]?.ready)button("返回遊戲大廳",()=>{editGift=false;statusLine.textContent="";render();});
   }
   if(isHost && (!r || r.stage===3)){
     for(const {id,risky} of state.order || Object.keys(players).map(id=>({id}))) {
