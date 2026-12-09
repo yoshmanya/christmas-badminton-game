@@ -57,6 +57,13 @@ def run(engine,folder):
                 page.get_by_label(label,exact=True).set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":image(color)})
             click(page,"登記禮物")
             page.wait_for_function("()=>state?.players[state.who]?.ready")
+        resumed=player.context.new_page()
+        assert resumed.evaluate("()=>!sessionStorage.room")
+        resumed.goto(URL+"?room="+room)
+        resumed.get_by_role("heading",name="🎄 遊戲大廳").wait_for()
+        assert resumed.evaluate("()=>state.who")==player.evaluate("()=>state.who")
+        assert resumed.get_by_label("玩家名字").count()==0
+        resumed.close()
         click(host,"選禮物・彩排球友 01")
         player.get_by_label("我的猜價").fill("480");click(player,"提交猜價")
         player.wait_for_function("()=>state.round.submitted.includes(state.who)")
