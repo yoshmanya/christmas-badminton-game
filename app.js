@@ -19,7 +19,7 @@ function el(tag, text, parent=card) {
   parent.append(node);
   return node;
 }
-async function api(action, extra={}) {
+async function api(action, extra={}, quiet=false) {
   const targetRound=state?.round?.id;
   if(action==="view" && (busy||preparingPhoto))return;
   while(busy)await new Promise(resolve=>setTimeout(resolve,25));
@@ -45,7 +45,7 @@ async function api(action, extra={}) {
         await new Promise(resolve=>setTimeout(resolve,700*2**attempt));
       }finally{clearTimeout(timeout);}
     }
-    if(data.unchanged)return;
+    if(data.unchanged || (quiet && invite && data.room!==invite))return;
     if(data.session){sessionStorage.plateSession=data.session;delete data.session;}
     const previousRound=state?.round;
     if(data.round?.media_versions && previousRound){
@@ -65,7 +65,7 @@ async function api(action, extra={}) {
       signature = JSON.stringify(data);
       render();
     }
-  } catch (e) { statusLine.textContent = navigator.onLine ? (e.message || "連線失敗，請重試") : "已離線，請連線後重送"; }
+  } catch (e) { if(!quiet)statusLine.textContent = navigator.onLine ? (e.message || "連線失敗，請重試") : "已離線，請連線後重送"; }
   finally { busy=false; }
 }
 function button(label, fn) {
@@ -252,6 +252,7 @@ function render(){
   }
 }
 if(sessionStorage.room && (!invite || invite===sessionStorage.room))api("view");
+else if(invite && window.PLATE_API==="/functions/v1/plate-game")api("view",{},true);
 setInterval(()=>{if(state && !document.hidden)api("view");},1500);
 window.addEventListener("offline",()=>{statusLine.textContent="已離線，請連線後重送";});
 window.addEventListener("online",()=>api("view"));
