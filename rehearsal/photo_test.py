@@ -113,7 +113,7 @@ if __name__=="__main__":
                 for engine,device in engines:
                     if os.getenv("PLATE_ENGINE") not in (None,engine):continue
                     print(f"{engine} / {device} profile (emulated)",flush=True)
-                    browser=getattr(pw,engine).launch(executable_path=os.getenv("CHROMIUM_PATH") if engine=="chromium" else None)
+                    browser=getattr(pw,engine).launch(executable_path=os.getenv("CHROMIUM_PATH") if engine=="chromium" else os.getenv("WEBKIT_PATH"))
                     try:check(browser,pw.devices[device])
                     finally:browser.close()
         finally:
