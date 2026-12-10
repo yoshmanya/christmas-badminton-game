@@ -63,7 +63,8 @@ const server=http.createServer(async(req,res)=>{
     const internal=path.startsWith("/rest/")||path.startsWith("/storage/");
     if(guard&&!internal&&await guard(req,res))return;
     if(!guard&&path==="/functions/v1/plate-game"){
-      const opts={method:req.method,headers:req.headers};
+      // Forward plain bytes so browser compression negotiation does not double-decode the Deno response.
+      const opts={method:req.method,headers:{...req.headers,"accept-encoding":"identity"}};
       if(req.method==="POST")opts.body=await body(req);
       const out=deno?await fetch("http://127.0.0.1:8174",opts):await edge(new Request(url,opts));res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;
     }
