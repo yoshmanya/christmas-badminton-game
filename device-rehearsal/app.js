@@ -1,0 +1,276 @@
+const endpoint=window.PLATE_API || "/api";
+const eventLabel=window.PLATE_RELEASE===true?"活動":"彩排";
+const invite=new URL(location.href).searchParams.get("room");
+const roomInput = document.querySelector("#room-code");
+const card = document.querySelector(".entry-card");
+const hint = document.querySelector("#entry-hint");
+const host = document.createElement("button");
+host.textContent = "主持人開房";
+host.className = "host-entry";
+if(!invite || !window.PLATE_PUBLISHABLE_KEY)card.append(host);
+roomInput.value = new URL(location.href).searchParams.get("room") || sessionStorage.plateTrialRoom || "";
+let state, busy = false, signature = "", sound = false;
+const statusLine = document.createElement("p");
+card.after(statusLine);
+statusLine.setAttribute("role","status");
+function el(tag, text, parent=card) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+async function api(action, extra={}, quiet=false, hostPass="") {
+  const targetRound=state?.round?.id;
+  if(action==="view" && (busy||preparingPhoto))return;
+  while(busy)await new Promise(resolve=>setTimeout(resolve,25));
+  busy = true;
+  try {
+    const headers={"Content-Type":"application/json"};
+    if(window.PLATE_PUBLISHABLE_KEY)headers.apikey=window.PLATE_PUBLISHABLE_KEY;
+    if(hostPass)headers["x-host-pass"]=hostPass;
+    const room=state?.room || roomInput.value.trim().toUpperCase();
+    if(window.PLATE_API && room===sessionStorage.plateTrialRoom && !["create","join"].includes(action) && sessionStorage.plateTrialSession)
+      headers["x-game-session"]=sessionStorage.plateTrialSession;
+    const body=JSON.stringify({room,known_revision:action==="view"?state?.revision:undefined,known_media:state?.round?.media_versions,round_id:targetRound,action,...extra});
+    const uploading=Boolean(extra.upload_id);
+    let res,data;
+    for(let attempt=0;;attempt++){
+      const controller=new AbortController();
+      const timeout=uploading?setTimeout(()=>controller.abort(),18000):null;
+      try{
+        res=await window.plateTrialSend(body);
+        if(uploading && res.status!==409 && (res.status===408||res.status===429||res.status>=500))throw Error("上傳暫時失敗");
+        data=await res.json();
+        if(!res.ok)throw Object.assign(Error(data.error),{permanent:true});
+        break;
+      }catch(e){
+        if(!uploading||e.permanent||attempt>=2)throw e;
+        statusLine.textContent="連線中斷，正在自動重試照片上傳…";
+        await new Promise(resolve=>setTimeout(resolve,700*2**attempt));
+      }finally{clearTimeout(timeout);}
+    }
+    if(data.unchanged || (quiet && invite && data.room!==invite))return;
+    if(data.session){sessionStorage.plateTrialSession=data.session;delete data.session;}
+    const previousRound=state?.round;
+    if(data.round?.media_versions && previousRound){
+      for(const field of ["photo","receipt"]){
+        const version=data.round.media_versions[field];
+        if(version && !Object.hasOwn(data.round,field) && previousRound.media_versions?.[field]===version){
+          data.round[field]=previousRound[field];
+        }
+      }
+    }
+    state = data;
+    if(action==="gift")editGift=false;
+    if(sound && previousRound && data.round?.id===previousRound.id && data.round.stage>previousRound.stage)playChime(data.round.stage);
+    sessionStorage.plateTrialRoom = data.room;
+    if(action!=="view")statusLine.textContent = action==="gift"?"✓ 禮物已登記，等主持人開局！":action==="receipt"?"✓ 遮蔽版購買證明已公開。":"";
+    if (JSON.stringify(data) !== signature) {
+      signature = JSON.stringify(data);
+      render();
+    }
+  } catch (e) { if(!quiet)statusLine.textContent = navigator.onLine ? (e.message || "連線失敗，請重試") : "已離線，請連線後重送"; }
+  finally { busy=false; }
+}
+function button(label, fn) {
+  const b = el("button",label);
+  b.onclick = async()=>{try {await fn();} catch(e){statusLine.textContent=e.message;}};
+  return b;
+}
+let audioContext;
+function playChime(stage){
+  if(!audioContext || audioContext.state!=="running")return;
+  const start=audioContext.currentTime;
+  for(const [index,note] of [523.25,stage===3?783.99:659.25].entries()){
+    const tone=audioContext.createOscillator(),volume=audioContext.createGain(),t=start+index*.11;
+    tone.frequency.value=note;
+    volume.gain.setValueAtTime(.001,t);volume.gain.exponentialRampToValueAtTime(.055,t+.012);
+    volume.gain.exponentialRampToValueAtTime(.001,t+.2);
+    tone.connect(volume);volume.connect(audioContext.destination);tone.start(t);tone.stop(t+.21);
+    tone.onended=()=>{tone.disconnect();volume.disconnect();};
+  }
+}
+const photoFields=new Map();
+function input(label,type,parent=card) {
+  const wrap=el("label",label,parent);
+  if(type!=="file"){
+    const node=el("input","",wrap);
+    node.type=type;
+    return node;
+  }
+  let fields=photoFields.get(label);
+  if(!fields){
+    const node=document.createElement("input");
+    node.type="file";node.accept=PlatePhoto.accept;
+    const camera=document.createElement("input");
+    camera.type="file";camera.accept=node.accept;camera.setAttribute("capture","environment");camera.hidden=true;
+    camera.onchange=()=>{if(camera.files.length)node.files=camera.files;};
+    fields={node,camera};photoFields.set(label,fields);
+  }
+  wrap.append(fields.node);
+  card.append(fields.camera);
+  button("拍攝"+label,()=>fields.camera.click()).className="camera-choice";
+  return fields.node;
+}
+let preparingPhoto=false;
+async function sendPhotos(action,fields,photos){
+  if(preparingPhoto)return;
+  preparingPhoto=true;
+  try{
+    statusLine.textContent="正在轉換照片，請保留這個畫面…";
+    const extra={...fields,upload_id:crypto.randomUUID()};
+    for(const [field,file,kind] of photos) extra[field]=await PlatePhoto.base64(file,kind);
+    statusLine.textContent="正在上傳照片…";
+    await api(action,extra);
+  }finally{preparingPhoto=false;}
+}
+const nameField=input("你的名字","text",document.querySelector("#entry-fields"));
+nameField.setAttribute("aria-label","玩家名字");
+nameField.maxLength=24;
+nameField.placeholder="讓球友認得你～";
+document.querySelector("#join-btn").onclick=()=>api("join",{name:nameField.value});
+const hostPassInput=window.PLATE_PUBLISHABLE_KEY && !invite?input("主持開房通行證","password"):null;
+if(hostPassInput){
+  hostPassInput.autocomplete="off";
+  hostPassInput.parentElement.hidden=true;
+}
+host.onclick=()=>{
+  if(hostPassInput && !hostPassInput.value){
+    hostPassInput.parentElement.hidden=false;
+    hostPassInput.focus();
+    return;
+  }
+  const pass=hostPassInput?.value || "";
+  if(hostPassInput)hostPassInput.value="";
+  return api("create",{},false,pass);
+};
+hint.textContent=invite?"房號帶好了，報上名字就出發！":"填房號、報上名字，就能入場～";
+let formKey="",editGift=false;
+function render(){
+  const key=[state.room,state.who,state.round?.id,state.round?.stage].join("/");
+  const fields=new Map();
+  if(key===formKey)for(const label of card.querySelectorAll("label")){
+    const field=label.querySelector("input");
+    if(field)fields.set(label.firstChild.textContent,{field,focus:document.activeElement===field});
+  }
+  if(key!==formKey)photoFields.clear();
+  formKey=key;
+  document.body.classList.add("in-game");
+  card.after(statusLine);
+  card.replaceChildren();
+  const {who,players,round:r,room}=state;
+  const isHost=who==="host";
+  const name=id=>players[id]?.name || id;
+  card.dataset.role=isHost?"host":"player";
+  el("h2",isHost?"主持平板":"嗨，"+name(who)+"！");
+  el("p",eventLabel+"房號 "+room+"　"+(state.paused?"休息一下":"派對進行中"));
+  const audioToggle=button(sound?"音效開啟":"音效關閉",async()=>{
+    if(!sound){audioContext??=new AudioContext();await audioContext.resume();playChime(1);}
+    sound=!sound;render();
+  });
+  audioToggle.setAttribute("aria-pressed",String(sound));
+  if(isHost){
+    button(state.paused?"繼續":"暫停",()=>api(state.paused?"resume":"pause"));
+    if(!r) button(state.open?"關閉登記":"開放登記",()=>api(state.open?"close":"open"));
+    const link=new URL(location.pathname,location.origin);
+    link.searchParams.set("room",room);
+    const qr=el("img","");qr.alt=eventLabel+"加入碼";qr.className="join-qr";
+    if(window.qrcode){
+      const code=qrcode(0,"M");code.addData(link.href);code.make();qr.src=code.createDataURL(5,20);
+    }else qr.src="/join-qr?room="+room;
+    const inviteLink=el("a","開啟玩家加入頁");inviteLink.href=link.href;
+    el("p","讓球友掃碼入場～");
+  }
+  if(!r && !isHost && players[who]?.ready && !editGift){
+    el("h3","🎄 遊戲大廳");
+    const waiting=el("p","禮物已登記，可在開局前重新送出修正。");
+    waiting.before(statusLine);
+    el("p",state.paused?"中場休息一下～":"等主持人開局，這頁會自動更新。");
+    if(state.open)button("修改禮物資料",()=>{editGift=true;statusLine.textContent="";render();});
+  } else if(!r && !isHost && state.open){
+    el("p","各可選 30 MB 內的照片，系統自動轉檔與壓縮。").className="hint";
+    const price=input("實付金額","number"),gift=input("禮物照片","file"),proof=input("私人購買證明","file");
+    const register=button("登記禮物",async()=>{
+      register.disabled=true;
+      try {await sendPhotos("gift",{price:price.value===""?null:Number(price.value)},[["photo",gift.files[0],"gift"],["proof",proof.files[0],"proof"]]);}
+      finally{register.disabled=false;}
+    });
+    register.after(statusLine);
+    if(players[who]?.ready)button("返回遊戲大廳",()=>{editGift=false;statusLine.textContent="";render();});
+  }
+  if(isHost && (!r || r.stage===3)){
+    for(const {id,risky} of state.order || Object.keys(players).map(id=>({id}))) {
+      const p=players[id];
+      if(risky)el("p",p.name+" 的禮物可能留下自己配自己的末局，可先選其他禮物。");
+      if(!state.awards[id])button((p.ready?"選禮物・":"待登記・")+p.name,()=>api("start",{id}));
+    }
+  }
+  if(r){
+    const stage=el("p",["現在・猜幾元？","① 叮！實付揭曉","② 誰猜得最準？","③ 盤子飛不飛？"][r.stage]);
+    stage.className="round-stage";stage.dataset.stage=String(r.stage);
+    el("h3",name(r.owner)+" 的禮物");const giftPhoto=el("img","");giftPhoto.src=r.photo;giftPhoto.alt=name(r.owner)+" 的禮物照片";giftPhoto.className="round-photo";
+    if(isHost && r.stage<3 && !r.winner)button("暫略這份禮物",()=>api("skip_round"));
+    if(r.stage===0){
+      el("p",(r.guessClosed?"猜價已關閉・":"")+"已猜 "+r.submitted.length+" 人");
+      if(isHost){
+        const waiting=Object.keys(players).filter(id=>id!==r.owner&&!r.submitted.includes(id));
+        el("p",waiting.length?"尚未提交・"+waiting.map(name).join("、"):"本局猜價已全數收到");
+        for(const id of r.submitted) button("解鎖・"+name(id),()=>api("unlock",{id}));
+        button(r.guessClosed?"重新開放猜價":"關閉猜價",()=>api(r.guessClosed?"open_guesses":"close_guesses"));
+        if(r.guessClosed)button("揭曉實付",()=>api("price"));
+      } else if(!r.guessClosed && who!==r.owner && !r.submitted.includes(who)){
+        const price=input("我的猜價","number");button("提交猜價",()=>api("guess",{price:price.value===""?null:Number(price.value)}));
+      }
+    }
+    if(r.stage>=1)el("h3","實付 "+r.price+" 元");
+    if(isHost && [1,2].includes(r.stage) && !r.winner){
+      const revised=input("修正已揭曉實付","number");
+      button("確認修正實付",()=>api("correct",{price:revised.value===""?null:Number(revised.value)}));
+      button("例外：重開猜價",()=>{if(confirm("實付金額已有人看過，重開後的猜價可能不公平。確定繼續？"))return api("reopen");});
+    }
+    if(r.stage===1 && isHost)button("揭曉猜價",()=>api("guesses"));
+    if(r.stage>=2){
+      for(const [id,v] of Object.entries(r.guesses))el("p",name(id)+" 猜 "+v+" 元");
+      if(!r.winner)el("p",r.closest.length>1?"猜拳決勝・"+r.closest.map(name).join("、"):r.closest.length?"最接近・"+name(r.closest[0]):"沒有符合資格且能完成剩餘配對的人選");
+      if(!r.winner && r.blocked?.length)el("p","配對衝突："+r.blocked.map(name).join("、")+" 仍是最接近的合格者。頒給此人會留下只能領自己禮物的玩家。主持人可暫略此回合換順序，或明確手動指定其他合格者。");
+      if(r.duel && !r.winner) {
+        if(r.duel.victor)el("p","猜拳勝出・"+name(r.duel.victor));
+        else {
+          el("p","第 "+r.duel.turn+" 次猜拳・已出拳 "+r.duel.voted.length+" 人");
+          if(r.duel.players.includes(who) && !r.duel.voted.includes(who))
+            for(const hand of ["剪刀","石頭","布"])button(hand,()=>api("rps",{hand,turn:r.duel.turn}));
+        }
+      }
+      if(r.stage===2 && r.winner) { el("h3","得獎者・"+name(r.winner)); if(isHost){button("揭曉平均與盤子王",()=>api("average"));button("撤銷本回合結算",()=>api("undo"));} }
+      if(isHost && r.stage===2 && !r.winner) for(const id of r.feasible){
+        const manual=!r.closest.includes(id) || (r.duel && r.duel.victor!==id);
+        button((manual?"手動指定・":"確認得獎・")+name(id),()=>{
+          if(!manual || confirm("確定由主持人手動指定 "+name(id)+" 得獎？"))return api("award",{id,manual:!!manual});
+        });
+      }
+    }
+    if(r.stage===3){
+      el("h3","得獎者・"+name(r.winner));const displayAverage=r.average===null?"沒有有效猜價":"平均 NT$"+new Intl.NumberFormat("zh-TW",{maximumFractionDigits:2}).format(r.average);const result=el("h3",displayAverage+"・"+(r.king?"盤子王登場！":"安全下莊～"));result.className="reveal-result";
+      if(r.king){el("p","請戴上粉紅色盤子，準備迎接盤子羽球賽！");const art=el("img","");art.src="art/party-reveal.webp";art.alt="仔仔戴上淺粉紅龍鳳盤";art.className="winner-art";}
+      if(isHost)button("撤銷本回合結算",()=>api("undo"));
+      if(who===r.owner){
+        const file=input("另選已遮蔽收據","file");
+        button("確認公開遮蔽版本",()=>sendPhotos("receipt",{confirm:true},[["replacement",file.files[0],"proof"]]));
+      }
+      if(r.receipt)el("img","").src=r.receipt;
+    }
+  }
+  if(isHost){
+    const details=el("details","");el("summary","操作紀錄",details);
+    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"揭曉猜價",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
+  }
+  for(const label of card.querySelectorAll("label")){
+    const previous=fields.get(label.firstChild.textContent);
+    if(previous){const current=label.querySelector("input");if(current.type!=="file")current.value=previous.field.value;if(previous.focus)current.focus({preventScroll:true});}
+  }
+}
+if(sessionStorage.plateTrialRoom && (!invite || invite===sessionStorage.plateTrialRoom))api("view");
+else if(invite && window.PLATE_API==="/functions/v1/plate-game")api("view",{},true);
+setInterval(()=>{if(state && !document.hidden)api("view");},1500);
+window.addEventListener("offline",()=>{statusLine.textContent="已離線，請連線後重送";});
+window.addEventListener("online",()=>api("view"));
