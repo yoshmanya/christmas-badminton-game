@@ -20,7 +20,7 @@ from PIL import Image, ImageOps
 from rules import evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = {"/":"index.html", "/styles.css":"styles.css", "/app.js":"app.js", "/photo.js":"photo.js", "/court.svg":"court.svg", "/art/party-hero.webp":"art/party-hero.webp", "/art/party-reveal.webp":"art/party-reveal.webp", "/vendor/qrcode.js":"vendor/qrcode.js", "/game-config.js":"game-config.js"}
+ASSETS = {"/":"index.html", "/styles.css":"styles.css", "/app.js":"app.js", "/photo.js":"photo.js", "/court.svg":"court.svg", "/art/party-hero.webp":"art/party-hero.webp", "/art/party-reveal.webp":"art/party-reveal.webp", "/art/peek-zaizai.webp":"art/peek-zaizai.webp", "/art/peek-chow.webp":"art/peek-chow.webp", "/art/huninn-party.ttf":"art/huninn-party.ttf", "/vendor/qrcode.js":"vendor/qrcode.js", "/game-config.js":"game-config.js"}
 
 
 def require(ok, message):
@@ -193,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200,svg.encode(),"image/svg+xml")
         target = ASSETS.get(urlsplit(self.path).path)
         if target and (ROOT/target).exists():
-            mime = {".html":"text/html; charset=utf-8",".js":"application/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp"}[Path(target).suffix]
+            mime = {".html":"text/html; charset=utf-8",".js":"application/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".ttf":"font/ttf"}[Path(target).suffix]
             return self.send(200,(ROOT/target).read_bytes(),mime)
         self.send_error(404)
 

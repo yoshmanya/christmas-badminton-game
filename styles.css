@@ -121,3 +121,97 @@ body:has(.gift-scene){background:#f5f1e8}
 .entry-card .tag-wait{margin:1.4rem;text-align:center}
 
 @media(prefers-reduced-motion:no-preference){.price-flip{animation:price-flip .32s ease-out}@keyframes price-flip{from{opacity:0;transform:perspective(420px) rotateX(-62deg)}to{opacity:1;transform:none}}}
+
+/* Approved festive sticker-book palette; other chapters remain untouched. */
+@font-face{font-family:PartyRound;src:url("art/huninn-party.ttf") format("truetype");font-display:swap;font-weight:400}
+body:has(.gift-scene){
+  background:radial-gradient(ellipse at 35% 6%,#a1d4a7 0,#6ba780 36%,#398567 73%,#2e7459 100%);
+}
+.shell:has(.gift-scene){width:min(100% - 24px,34rem);padding:.6rem 0 1.4rem}
+.entry-card[data-role="player"][data-chapter="guess"]{
+  max-width:25.5rem;padding:0 0 .75rem;
+  font-family:PartyRound,ui-rounded,"PingFang TC","Noto Sans CJK TC",sans-serif;
+}
+.entry-card .tag-title{
+  position:relative;margin:0 0 .68rem;padding:.22rem 0 .08rem;text-align:center;
+  color:#fff4cc;font-size:clamp(1.7rem,8.2vw,2.6rem);line-height:1.18;font-weight:400;
+  letter-spacing:.015em;paint-order:stroke fill;-webkit-text-stroke:.24em #a8364e;
+  text-shadow:0 .12em 0 #913046;
+}
+.tag-title::before,.tag-title::after{
+  content:"✦";position:absolute;color:#fff1bd;font:1rem system-ui;-webkit-text-stroke:0;text-shadow:none;top:.3rem
+}
+.tag-title::before{left:.25rem;transform:rotate(-15deg)}
+.tag-title::after{right:.15rem;top:1.35rem;transform:rotate(17deg)}
+.gift-scene{background:#ffe6b0;border:.24rem solid #fff3cf;border-radius:1.7rem;box-shadow:0 .35rem 0 #2a5b493b;overflow:hidden}
+.entry-card .gift-scene .tag-gift-photo{
+  width:100%;height:clamp(12rem,38svh,19rem);max-height:none;object-fit:contain;
+  background:radial-gradient(ellipse,#fff3da,#f2ce9d);
+}
+.entry-card .gift-scene .tag-sticker{
+  position:absolute;bottom:-.2rem;width:27%;height:auto;max-height:none;
+  pointer-events:none;z-index:1
+}
+.tag-sticker.zaizai{left:-.38rem;transform:rotate(-5deg)}
+.tag-sticker.chow{right:-.38rem;transform:rotate(5deg)}
+.tag-form{margin:.15rem .25rem 0;gap:.55rem}
+.entry-card .paper-tag{
+  display:block;width:84%;margin:0;padding:.72rem .92rem .6rem;transform:none;
+  color:#93283f;background:radial-gradient(ellipse at 30% 15%,#fff7dc,#ffeab9);
+  border:3px solid #fff3cc;border-radius:1.6rem;
+  box-shadow:0 .23rem 0 #b69760,inset 0 0 0 .09rem #f3d894;text-align:center;
+  font-weight:400;font-size:1.22rem;line-height:1.3
+}
+.paper-tag::before,.paper-tag::after{display:none}
+.tag-bow{position:relative;z-index:1;width:.67rem;height:.65rem;border-radius:43%;background:#b42c4a;box-shadow:0 0 0 2px #ffdfad;margin:-.42rem 0 -.62rem}
+.tag-bow::before,.tag-bow::after{
+  content:"";position:absolute;z-index:-1;top:-.3rem;border:.26rem solid #b42c4a;width:.85rem;height:.55rem;border-radius:58% 55% 38% 48%;
+  background:#e46074
+}
+.tag-bow::before{right:.35rem;transform:rotate(24deg)}.tag-bow::after{left:.35rem;transform:rotate(-24deg)}
+.tag-amount{min-height:3.15rem;align-items:center;gap:.3rem;margin-top:.16rem;}
+.tag-amount>span{color:#75452a}
+.entry-card .tag-amount input{
+  width:100%;border-bottom:2px dotted #986740;min-height:44px;text-align:center;
+  color:#683e26;font:400 clamp(1.4rem,7vw,2.25rem)/1.1 PartyRound,ui-rounded,sans-serif;
+  border-radius:.26rem;padding:.24rem .14rem;scroll-margin-block:1.2rem 5rem
+}
+.entry-card .tag-amount input::placeholder{font-size:1.1rem;color:#805638;opacity:1}
+.entry-card .tag-amount input:focus{outline:2px solid #426954;outline-offset:2px;border-bottom:2px dotted #775039}
+.entry-card .tag-form button,.entry-card .host-primary{
+  background:linear-gradient(#c94760,#a32745);color:#fff7db;border:.14rem solid #ffe3a5;
+  border-radius:999px;font:400 1.2rem/1.15 PartyRound,ui-rounded,"PingFang TC",sans-serif;
+  min-height:3rem;box-shadow:0 .23rem 0 #77253d;
+}
+.entry-card .tag-form button{margin-top:.22rem}
+.entry-card .tag-wait{
+  margin:.95rem .2rem 0;padding:.85rem .7rem;border-radius:1rem;background:#fff5d2;color:#294638;
+  border:2px solid #fff9e6;box-shadow:0 .16rem 0 #4b8464
+}
+.host-columns{display:grid;gap:.8rem;margin-top:.75rem}
+.host-overview,.host-actions{
+  min-width:0;padding:.75rem 1rem;border-radius:1rem;border:1px solid #dfc284;
+  background:linear-gradient(135deg,#fff9e8,#fff0c8)
+}
+.host-actions .host-next{margin:.2rem 0 .48rem;color:#8d2e43;}
+.host-actions>button{display:block;margin:.5rem 0;width:100%}
+.host-actions>details{margin-top:.5rem;border-top:1px solid #ddc18f}
+.host-overview .round-photo{max-width:100%;height:auto;object-fit:contain}
+@media(min-width:55rem) and (orientation:landscape){
+  .in-game .shell:has(.host-columns){width:min(100% - 40px,64rem);max-width:64rem}
+  .host-columns{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);align-items:start;gap:1rem}
+  .host-overview .round-photo{max-height:min(43svh,18rem)}
+}
+
+/* The shared paper tint keeps the trial layouts recognizably from the same storybook. */
+body:has(.gift-scene,.host-columns){
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.68' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.19' filter='url(%23grain)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 36% 0%,#a4d4a7 0,#72ad85 35%,#3c8969 72%,#297258 100%);
+  background-blend-mode:overlay,normal;
+}
+.shell:has(.gift-scene){padding-top:1.05rem}
+.entry-card .tag-title{font-weight:750;margin-bottom:.8rem}
+.entry-card .gift-scene .tag-gift-photo{height:clamp(12rem,45svh,22rem)}
+.entry-card .paper-tag{padding:.88rem .92rem .7rem;font-weight:700}
+.entry-card .tag-form button,.entry-card .host-primary{font-weight:750;min-height:3.25rem}
+.entry-card:has(.host-columns)>h2,.host-actions .host-next{font-family:PartyRound,ui-rounded,"PingFang TC",sans-serif}

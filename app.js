@@ -156,17 +156,23 @@ function navigateChapter(id){
 window.addEventListener("popstate",()=>{if(state)render();});
 
 function showGiftTag(r,who,previous){
+  const title=el("h2","替禮物掛價牌",card);title.className="tag-title";
   const scene=el("div","",card);scene.className="gift-scene";
-  const photo=el("img","",scene);photo.src=r.photo;photo.alt="本回合的禮物照片";
+  const photo=el("img","",scene);photo.src=r.photo;photo.alt="本回合的禮物照片";photo.className="tag-gift-photo";
+  for(const animal of ["zaizai","chow"]){
+    const sticker=el("img","",scene);sticker.src="art/peek-"+animal+".webp";sticker.alt="";
+    sticker.className="tag-sticker "+animal;sticker.setAttribute("aria-hidden","true");
+  }
   if(r.guessClosed || who===r.owner || r.submitted.includes(who)){
     const note=el("p",who===r.owner?"這是你的禮物，等大家掛好價牌。":r.submitted.includes(who)?"價牌掛好了，等主持揭曉。":"猜價已關閉，等主持揭曉。");
     note.className="tag-wait";return;
   }
   const form=el("form","",card);form.className="tag-form";
+  const bow=el("span","",form);bow.className="tag-bow";bow.setAttribute("aria-hidden","true");
   const tag=el("label","我的猜價",form);tag.className="paper-tag";
   const row=el("span","",tag);row.className="tag-amount";
   el("span","NT$",row);
-  const price=el("input","",row);price.type="text";price.inputMode="numeric";price.pattern="[0-9]+";price.required=true;price.placeholder="0";price.setAttribute("aria-label","我的猜價");
+  const price=el("input","",row);price.type="text";price.inputMode="numeric";price.pattern="[0-9]+";price.required=true;price.placeholder="輸入金額";price.setAttribute("aria-label","我的猜價");
   price.autocomplete="off";
   if(previous){price.value=previous.field.value;if(previous.focus)price.focus({preventScroll:true});}
   const submit=el("button","我猜這個價！",form);submit.type="submit";
@@ -267,9 +273,10 @@ function render(){
     if(screen==="guesses")for(const [id,v] of Object.entries(r.guesses))el("p",name(id)+" 猜 "+v+" 元");
     button("返回本局",()=>navigateChapter(live));
   }
+  let hostStage=null;
   if(r && screen===live){
     const stage=el("p",["現在・猜幾元？","① 大家的猜價","② 實付揭曉","③ 誰猜得最準？","④ 盤子飛不飛？"][r.stage]);
-    stage.className="round-stage";stage.dataset.stage=String(r.stage);
+    stage.className="round-stage";stage.dataset.stage=String(r.stage);if(isHost)hostStage=stage;
     el("h3",name(r.owner)+" 的禮物");if(r.stage===0){const giftPhoto=el("img","");giftPhoto.src=r.photo;giftPhoto.alt=name(r.owner)+" 的禮物照片";giftPhoto.className="round-photo";}
     const exceptions=isHost?document.createElement("details"):null;
     if(exceptions){
@@ -329,10 +336,24 @@ function render(){
     }
     if(exceptions && exceptions.childElementCount>1)card.append(exceptions);
   }
-  if(r && screen===live && r.stage>=2)button(["","","回看猜價","回看實付","回看得主"][r.stage],()=>navigateChapter(chapters[r.stage-1]));
+  if(r && screen===live && r.stage>=2)button(["","","回看猜價","回看實付","回看得主"][r.stage],()=>navigateChapter(chapters[r.stage-1])).classList.add("stage-review");
   if(isHost && screen==="console"){
     const details=el("details","");el("summary","操作紀錄",details);
     for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"亮出猜價",rank:"公布最近人選",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
+  }
+  if(hostStage){
+    const next=Array.from(card.children).slice(Array.from(card.children).indexOf(hostStage)+1);
+    const columns=el("div","",card);columns.className="host-columns";
+    const overview=el("section","",columns);overview.className="host-overview";overview.setAttribute("aria-label","本幕資訊");
+    const actions=el("section","",columns);actions.className="host-actions";actions.setAttribute("aria-label","主持操作");
+    overview.append(hostStage);
+    const controls=next.filter(node=>node.tagName==="BUTTON"||node.tagName==="DETAILS");
+    for(const node of next.filter(node=>!controls.includes(node)))overview.append(node);
+    const title=el("h3","下一步",actions);title.className="host-next";
+    for(const node of controls)actions.append(node);
+    const main=actions.querySelector(":scope > button:not(.stage-review)");
+    if(main)main.classList.add("host-primary");
+    else title.after(el("p",r.stage===4?"這場禮物分完了。":r.duel&&!r.duel.victor?"等球友出拳，再確認得主。":"請查看本幕資訊與例外處理。",actions));
   }
   for(const label of card.querySelectorAll("label")){
     const previous=fields.get(label.firstChild.textContent);

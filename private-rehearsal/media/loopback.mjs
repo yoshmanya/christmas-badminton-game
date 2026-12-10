@@ -34,8 +34,8 @@ const guard=await privateEntry(manifest,port,async req=>{
   if(status===200&&bootstrap){const session=randomUUID();sessions.set(session,actor);data.session=session;}
   return Response.json(data,{status});
 });
-const mime={html:"text/html;charset=utf-8",js:"text/javascript",svg:"image/svg+xml",css:"text/css",webp:"image/webp"};
-const assets=new Set(["index.html","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-reveal.webp","vendor/qrcode.js","game-config.js"]);
+const mime={html:"text/html;charset=utf-8",js:"text/javascript",svg:"image/svg+xml",css:"text/css",webp:"image/webp",ttf:"font/ttf"};
+const assets=new Set(["index.html","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/huninn-party.ttf","vendor/qrcode.js","game-config.js"]);
 http.createServer(async(req,res)=>{
   try{
     if(await guard(req,res))return;

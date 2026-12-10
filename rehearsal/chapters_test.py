@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),args=["--no-sandbox"])
             def page(width,url):
-                p=browser.new_page(viewport={"width":width,"height":844},locale="zh-TW")
+                p=browser.new_page(viewport={"width":width,"height":768 if width>=900 else 844},locale="zh-TW")
                 p.goto(url);return p
             def click(p,label):p.get_by_role("button",name=label,exact=True).click()
             def chapter(p,name):p.wait_for_selector(f'[data-chapter="{name}"]')
@@ -44,6 +44,17 @@ with tempfile.TemporaryDirectory() as tmp:
             click(guest,"修改禮物資料");chapter(guest,"gift");guest.go_back();chapter(guest,"lobby")
             guest.go_forward();chapter(guest,"gift");click(guest,"返回遊戲大廳");chapter(guest,"lobby")
             click(host,"選禮物・松果");chapter(guest,"guess")
+            assert host.locator(".host-actions .host-primary").is_visible()
+            host_col_widths=host.locator(".host-columns").evaluate("el=>Array.from(el.children).map(x=>x.getBoundingClientRect().left)")
+            assert host_col_widths[1]>host_col_widths[0]
+            host.set_viewport_size({"width":744,"height":1024})
+            assert host.locator(".host-columns").evaluate("el=>Array.from(el.children).map(x=>x.getBoundingClientRect().left).every((x,_,a)=>x===a[0])")
+            host.set_viewport_size({"width":1024,"height":768})
+            shot(host,"host-landscape.png")
+            guest.locator(".tag-sticker").evaluate_all("async pets=>Promise.all(pets.map(p=>p.decode()))")
+            assert guest.get_by_role("heading",name="替禮物掛價牌").is_visible()
+            assert guest.evaluate("()=>document.documentElement.scrollWidth===innerWidth")
+            assert guest.evaluate("async()=> (await document.fonts.load('400 18px PartyRound','猜')).length===1")
             who=guest.evaluate("state.who")
             seen_bootstrap_failure=[]
             def skip_first_bootstrap(route):

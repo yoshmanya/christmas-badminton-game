@@ -18,13 +18,18 @@ with Image.open(io.BytesIO(hero)) as image:
     image.crop((0, 606, 242, 788)).save(gift, "WEBP")
 
 html = read("index.html").split('<script src="game-config.js">')[0]
-html = html.replace('<link rel="stylesheet" href="styles.css">', '<style>' + read("styles.css") + '</style>')
+css = read("styles.css")
+font = root / "art/huninn-party.ttf"
+css = css.replace("art/huninn-party.ttf", "data:font/ttf;base64," + base64.b64encode(font.read_bytes()).decode("ascii"))
+html = html.replace('<link rel="stylesheet" href="styles.css">', '<style>' + css + '</style>')
 html = html.replace('<meta charset="UTF-8">', '''<meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">''')
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">''')
 html = html.replace("art/party-hero.webp", webp(hero))
 engine = read("supabase/functions/plate-game/engine.mjs").replace("export ", "")
 adapter = read("solo/adapter.js").replace('"GIFT_IMAGE"', '"' + webp(gift.getvalue()) + '"')
 app = read("app.js").replace("art/party-reveal.webp", webp((root / "art/party-reveal.webp").read_bytes()))
+sticker_src = '{' + ','.join(f'{pet}:"{webp((root / ("art/peek-" + pet + ".webp")).read_bytes())}"' for pet in ("zaizai", "chow")) + '}'
+app = app.replace('"art/peek-"+animal+".webp"', f'({sticker_src})[animal]')
 # Only the isolated document receives a local transport and scoped storage facade.
 script = engine + '\n' + adapter + '\n(function(fetch,sessionStorage){\n' + app + '\n' + read("solo/controls.js") + '\n})(soloRequest, appSession);'
 out = Path(sys.argv[1])
