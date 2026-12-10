@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 PREFIX="/christmas-badminton-game/"
 KEY="sb_publishable_loopback_fixture"
-ASSETS={"index.html","game-config.js","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-entry-full.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/gift-bow.webp","art/huninn-party.ttf","vendor/qrcode.js"}
+ASSETS={"index.html","game-config.js","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-entry-full.webp","art/entry-letter-heading.webp","art/entry-letter-join.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/gift-bow.webp","art/huninn-party.ttf","vendor/qrcode.js"}
 class Pages(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
@@ -84,6 +84,9 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
             assert guest.evaluate("""()=>{const img=document.querySelector('.court-art'),card=document.querySelector('.entry-card');
                 return getComputedStyle(img).position==='fixed' && img.getBoundingClientRect().width>=innerWidth-1 &&
                   getComputedStyle(card).backgroundColor==='rgba(0, 0, 0, 0)' && card.getBoundingClientRect().top<img.getBoundingClientRect().bottom;}""")
+            assert guest.get_by_role("heading",name="聖誕猜猜誰是盤子王！").is_visible()
+            assert guest.get_by_role("button",name="進派對！").is_visible()
+            guest.locator(".entry-title-lettering,.entry-join-lettering").evaluate_all("imgs=>Promise.all(imgs.map(i=>i.decode()))")
             shot=os.environ.get("PLATE_ENTRY_SHOT")
             if shot:
                 guest.evaluate("document.fonts.ready");guest.screenshot(path=shot,full_page=True,animations="disabled")

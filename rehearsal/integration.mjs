@@ -55,7 +55,7 @@ if(process.env.DENO_BIN){
 }
 const guard=process.env.PLATE_PRIVATE_SEATS?await privateEntry(process.env.PLATE_PRIVATE_SEATS,port,edge):null;
 const prefix="/christmas-badminton-game/";
-const assets=new Map(["index.html","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-entry-full.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/gift-bow.webp","art/huninn-party.ttf","vendor/qrcode.js","game-config.js"].map(x=>[x,resolve(root,x)]));
+const assets=new Map(["index.html","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-entry-full.webp","art/entry-letter-heading.webp","art/entry-letter-join.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/gift-bow.webp","art/huninn-party.ttf","vendor/qrcode.js","game-config.js"].map(x=>[x,resolve(root,x)]));
 async function body(req){const chunks=[];for await(const data of req)chunks.push(data);return Buffer.concat(chunks);}
 const server=http.createServer(async(req,res)=>{
   try{
