@@ -184,6 +184,7 @@ def run(browser, include_overpay):
     players[-1].context.set_offline(False)
     players[-1].reload()
     players[-1].get_by_text("得獎者・小林",exact=True).wait_for()
+    assert players[-1].locator('[data-chapter="result"]').is_visible()
     assert act(host,"undo")[0] == 200
     assert state(host)["round"]["stage"] == 2
     assert act(host,"award",id=ids[2])[0] == 200

@@ -149,7 +149,7 @@ hint.textContent=invite?"房號帶好了，報上名字就出發！":"填房號�
 let formKey="",liveKey="";
 const chapters=["guess","price","guesses","result"];
 function navigateChapter(id){
-  history.pushState(null,"",location.pathname+location.search+"#"+id);
+  history.pushState({requestedChapter:id,roundId:state?.round?.id??null},"",location.pathname+location.search+"#"+id);
   render();window.scrollTo(0,0);
 }
 window.addEventListener("popstate",()=>{if(state)render();});
@@ -163,7 +163,10 @@ function render(){
   const allowed=new Set([live]);
   if(isHost)allowed.add("console");
   if(!r && !isHost && players[who]?.ready && state.open)allowed.add("gift");
-  if(r && r.stage>0)for(let i=1;i<r.stage;i++)allowed.add(chapters[i]);
+  // A saved URL may still name the previous live stage after a disconnect.
+  // Keep a past reveal only when someone deliberately chose to review it.
+  if(r && r.stage>0 && history.state?.roundId===r.id && history.state?.requestedChapter===screen)
+    for(let i=1;i<r.stage;i++)allowed.add(chapters[i]);
   if(isHost && r?.stage===3)allowed.add("gifts");
   if((liveKey && liveKey!==scope)||!allowed.has(screen)){
     screen=live;history.replaceState(null,"",location.pathname+location.search+"#"+live);
