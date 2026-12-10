@@ -17,9 +17,14 @@
   }
   async function pair(key){
     if(!/^[0-9a-f]{64}$/.test(key)){status.textContent="通行碼格式不符";return;}
-    const check=await call(key,{action:"seat"});
+    let check;
+    for(let attempt=0;attempt<3;attempt++){
+      try{check=await call(key,{action:"seat"});if(check.status<500)break;}catch(e){if(attempt===2)throw e;}
+    }
+    if(!check)throw Error("連線失敗");
     if(!check.ok){sessionStorage.removeItem(slot);status.textContent="席位無效或彩排已關閉";return;}
     const seat=await check.json();
+    if(seat.enrolled)sessionStorage.plateTrialRoom=code;else sessionStorage.removeItem("plateTrialRoom");
     sessionStorage.setItem(slot,key);input.value="";
     card.replaceWith(saved);window.PLATE_API=endpoint;
     const fields={photo:[0,128,0],proof:[255,0,0],replacement:[0,0,255]};
