@@ -459,3 +459,30 @@ body.flat-entry.story-start:not(.in-game){background:#438c69;}
 }
 .doll-sidekick p{margin:0;padding:.3rem .6rem;border-radius:.7rem;background:#fff5e2e8}
 .doll-sidekick strong{padding-right:.34rem;color:#91314a}
+
+/* Illustrated preview roster: light glows, not boxed cards. */
+.doll-shelf.flat-entry:not(.in-game) .hero .court-art{opacity:.13}
+.doll-shelf.flat-entry:not(.in-game) .shell{width:min(100% - 20px,34rem)}
+.doll-shelf .doll-grid{gap:.62rem .16rem;align-items:start;padding:.18rem 0;}
+.entry-card .doll-choice{
+  gap:.11rem;min-height:6rem;padding:.08rem .14rem .34rem;
+}
+.entry-card .doll-choice span{
+  display:grid;place-items:center;width:min(100%,5.3rem);height:clamp(3.6rem,20vw,5.3rem);
+  padding:.06rem;aspect-ratio:auto;background:radial-gradient(ellipse at 50% 63%,#f6f0ccac,#f6f0cc49 54%,transparent 76%);
+  border:0;border-radius:48%;box-shadow:none
+}
+.entry-card .doll-art,.doll-sidekick .doll-art{
+  display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;
+  border:0;border-radius:0;box-shadow:none;background:transparent;margin:0
+}
+.doll-choice strong{
+  background:#28583fd9;color:#fff2c5;padding:.16rem .48rem;border-radius:999px;
+  font-size:.86rem;line-height:1.3;font-weight:700;text-shadow:none;white-space:nowrap;
+}
+.doll-confirm>span{
+  display:grid;place-items:center;width:8.25rem;height:8.25rem;padding:.35rem;
+  background:radial-gradient(ellipse,#fff4d3bb,#fff4d366 48%,transparent 70%);
+  border:0;box-shadow:none;
+}
+.doll-sidekick>span{width:2.7rem;padding:.12rem}

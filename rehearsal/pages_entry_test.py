@@ -17,6 +17,7 @@ ROOT=Path(__file__).resolve().parents[1]
 PREFIX="/christmas-badminton-game/"
 KEY="sb_publishable_loopback_fixture"
 ASSETS={"index.html","game-config.js","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-entry-full.webp","art/entry-letter-heading.webp","art/entry-letter-join.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/gift-bow.webp","art/huninn-party.ttf","vendor/qrcode.js"}
+ASSETS.update(f"art/dolls/doll{i}.webp" for i in range(1,17))
 class Pages(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):

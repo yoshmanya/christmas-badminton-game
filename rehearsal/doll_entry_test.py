@@ -37,6 +37,9 @@ with tempfile.TemporaryDirectory() as work:
                 assert p.locator(".doll-choice").first.bounding_box()["width"]>=44
             p.set_viewport_size({"width":390,"height":844})
             p.evaluate("document.fonts.ready")
+            assert p.locator(".doll-choice img.doll-art").count()==16
+            assets=p.locator(".doll-choice img.doll-art").evaluate_all("async pics=>{await Promise.all(pics.map(i=>i.decode()));return pics.map(i=>({src:i.currentSrc,w:i.naturalWidth}));}")
+            assert len({x["src"] for x in assets})==16 and all(x["w"]>0 for x in assets)
             shot=os.getenv("DOLL_SCREENSHOT")
             if shot:p.screenshot(path=shot,full_page=True,animations="disabled")
             def call(page,action,body={},key=None):
@@ -94,6 +97,7 @@ with tempfile.TemporaryDirectory() as work:
             friend("準備好啦，等主持人開局！")
             choose(host,"返回本局");choose(host,"選禮物・栗子")
             friend("想個價格，掛到吊牌上。")
+            assert p.locator(".doll-sidekick .doll-art").evaluate("async i=>{await i.decode();return i.currentSrc.endsWith(\"/doll2.webp\")}")
             assert not p.get_by_text("✓ 禮物已登記，等主持人開局！",exact=True).count() or not p.get_by_text("✓ 禮物已登記，等主持人開局！",exact=True).is_visible()
             companion_shot=os.getenv("DOLL_COMPANION_SHOT")
             if companion_shot:p.screenshot(path=companion_shot,full_page=True,animations="disabled")

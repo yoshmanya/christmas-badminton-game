@@ -415,12 +415,16 @@ function dollKey(room){
   if(!value){value=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");sessionStorage.setItem(key,value);}
   return value;
 }
-const demoFaces=["🎅","🦌","🐱","🐶","🐰","🐻","🦊","🐧","🐥","🦉","🐼","🐨","🐭","🐸","🐯","🐹"];
+function dollArtwork(parent,id,variant){
+  if(!/^doll(?:[1-9]|1[0-6])$/.test(id))return null;
+  const face=el("img","",parent);face.src="art/dolls/"+id+".webp";face.alt="";
+  face.className="doll-art "+variant;face.width=176;face.height=190;
+  face.decoding="async";return face;
+}
 function renderSidekick(isHost,screen,r){
   const avatar=state?.myAvatar;
-  const index=Number(String(avatar??"").replace("doll",""))-1;
-  const face=demoFaces[index],name=state?.players[state.who]?.name;
-  sidekick.hidden=isHost||!face||!name;
+  const name=state?.players[state.who]?.name;
+  sidekick.hidden=isHost||!/^doll(?:[1-9]|1[0-6])$/.test(avatar??"")||!name;
   if(sidekick.hidden)return;
   const sentence=({
     gift:"把你的禮物和收據放好就行～",
@@ -435,7 +439,7 @@ function renderSidekick(isHost,screen,r){
   const current=[avatar,name,sentence].join("/");
   if(sidekick.dataset.reply===current)return;
   sidekick.dataset.reply=current;sidekick.replaceChildren();
-  const icon=el("span",face,sidekick);icon.setAttribute("aria-hidden","true");
+  const icon=el("span","",sidekick);icon.setAttribute("aria-hidden","true");dollArtwork(icon,avatar,"companion");
   const bubble=el("p","",sidekick);el("strong",name,bubble);
   el("span",sentence,bubble);
 }
@@ -449,7 +453,7 @@ function renderDollShelf(data){
   function choose(slot,index){
     grid.hidden=true;
     const confirmation=el("div","",card);confirmation.className="doll-confirm";
-    const icon=el("span",demoFaces[index],confirmation);icon.setAttribute("aria-hidden","true");
+    const icon=el("span","",confirmation);icon.setAttribute("aria-hidden","true");dollArtwork(icon,slot.id,"confirm");
     el("h3","你是「"+slot.name+"」嗎？",confirmation);
     const confirmBtn=button("選這隻，進派對！",async()=>{
       confirmBtn.disabled=true;await api("claim_avatar",{avatar_id:slot.id});
@@ -461,7 +465,7 @@ function renderDollShelf(data){
   }
   for(const [index,slot] of data.avatars.entries()){
     const cell=button("",()=>choose(slot,index),grid);cell.className="doll-choice";cell.dataset.slot=slot.id;
-    const face=el("span",demoFaces[index],cell);face.setAttribute("aria-hidden","true");
+    const face=el("span","",cell);face.setAttribute("aria-hidden","true");dollArtwork(face,slot.id,"shelf");
     el("strong",slot.name,cell);
     cell.disabled=slot.taken||!data.open;
     if(slot.taken)el("small","已領取",cell);

@@ -21,6 +21,7 @@ from rules import evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = {"/":"index.html", "/styles.css":"styles.css", "/app.js":"app.js", "/photo.js":"photo.js", "/court.svg":"court.svg", "/art/party-hero.webp":"art/party-hero.webp", "/art/party-entry-full.webp":"art/party-entry-full.webp", "/art/entry-letter-heading.webp":"art/entry-letter-heading.webp", "/art/entry-letter-join.webp":"art/entry-letter-join.webp", "/art/party-reveal.webp":"art/party-reveal.webp", "/art/peek-zaizai.webp":"art/peek-zaizai.webp", "/art/peek-chow.webp":"art/peek-chow.webp", "/art/gift-bow.webp":"art/gift-bow.webp", "/art/huninn-party.ttf":"art/huninn-party.ttf", "/vendor/qrcode.js":"vendor/qrcode.js", "/game-config.js":"game-config.js"}
+ASSETS.update({f"/art/dolls/doll{i}.webp": f"art/dolls/doll{i}.webp" for i in range(1,17)})
 
 
 def require(ok, message):
