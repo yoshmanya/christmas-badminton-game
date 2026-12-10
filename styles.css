@@ -215,3 +215,50 @@ body:has(.gift-scene,.host-columns){
 .entry-card .paper-tag{padding:.88rem .92rem .7rem;font-weight:700}
 .entry-card .tag-form button,.entry-card .host-primary{font-weight:750;min-height:3.25rem}
 .entry-card:has(.host-columns)>h2,.host-actions .host-next{font-family:PartyRound,ui-rounded,"PingFang TC",sans-serif}
+
+/* Match the owner's festive sticker artwork without flattening real controls. */
+.shell:has(.gift-scene){padding-top:2rem}
+.entry-card[data-role="player"][data-chapter="guess"]{isolation:isolate}
+.entry-card .tag-title{
+  z-index:1;display:flex;justify-content:center;gap:.015em;margin:0 0 .8rem;padding:.16em 0;
+  font-size:clamp(1.9rem,10.9vw,2.84rem);line-height:1.04;font-weight:800;color:#fff2c2;
+  -webkit-text-stroke:.23em #b42a43;text-shadow:0 .135em 0 #963243,0 .19em .17em #4d65404d;
+}
+.tag-title span{display:block}
+.tag-title span:nth-child(1){transform:rotate(-7deg) translateY(.03em)}
+.tag-title span:nth-child(2){transform:rotate(-4deg) translateY(-.08em)}
+.tag-title span:nth-child(3){transform:rotate(5deg) translateY(.05em)}
+.tag-title span:nth-child(4){transform:rotate(-4deg) translateY(-.08em)}
+.tag-title span:nth-child(5){transform:rotate(4deg) translateY(.045em)}
+.tag-title span:nth-child(6){transform:rotate(5deg) translateY(.035em)}
+.tag-title::before{top:-.28em;left:.1em;font-size:.55em}
+.tag-title::after{top:1.12em;right:.08em;font-size:.47em}
+.tag-flight{position:absolute;z-index:0;top:-1.63rem;right:.6rem;width:6.8rem;pointer-events:none;rotate:-10deg}
+.tag-flight svg{display:block;width:100%;height:auto}
+.gift-scene{border:.35rem solid #fff2cd;border-radius:2.05rem;box-shadow:0 .27rem 0 #cfb583,0 .43rem 0 #2a5b4935;}
+.entry-card .gift-scene .tag-gift-photo{height:clamp(12rem,41svh,20.5rem)}
+.entry-card .gift-scene .tag-sticker{width:31%}
+.entry-card .tag-form{margin:.95rem .25rem 0;gap:.52rem}
+.entry-card .tag-bow{
+  position:absolute;z-index:3;top:-2.9rem;width:clamp(5.3rem,27vw,7rem);height:auto;
+  max-width:none;max-height:none;margin:0;pointer-events:none;border-radius:0;background:none;box-shadow:none
+}
+.entry-card .paper-tag{
+  width:86%;padding:2rem .9rem .75rem;font-size:1.5rem;line-height:1.22;
+  background:radial-gradient(ellipse at 53% 14%,#fff9e4,#ffefc8 75%,#fce2a8);
+  border:.22rem solid #fff4d6;border-radius:35% 35% 1.3rem 1.3rem / 1.2rem 1.2rem 1.3rem 1.3rem;
+  box-shadow:0 .25rem 0 #d4b278,0 .32rem 0 #2e63463d,inset 0 0 0 .11rem #f9dea2
+}
+.tag-amount{padding:.06rem .38rem .14rem;margin-top:.29rem;background:#fffae788;border-radius:.85rem;justify-content:center}
+.entry-card .tag-amount input{font-size:clamp(1.4rem,7.8vw,2rem);font-weight:800;border-bottom-color:#925a3b}
+.entry-card .tag-form button{
+  position:relative;width:98%;font-size:clamp(1.18rem,5.65vw,1.48rem);min-height:3.65rem;
+  border:.2rem solid #fff0bd;white-space:normal;
+  background:radial-gradient(ellipse at 48% 4%,#ea6478,transparent 68%),linear-gradient(167deg,#d74a60,#ad2b49);
+  box-shadow:0 .27rem 0 #791f3f,0 .44rem .6rem #2a55402b,inset 0 0 0 .12rem #e86579;
+  text-shadow:0 .11em 0 #932640
+}
+.tag-form button::before{
+  content:"";position:absolute;left:1.05rem;top:.46rem;width:.62rem;height:.26rem;border-radius:50%;
+  background:#ffd9c9cc;transform:rotate(-29deg);pointer-events:none
+}

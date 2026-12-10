@@ -156,7 +156,10 @@ function navigateChapter(id){
 window.addEventListener("popstate",()=>{if(state)render();});
 
 function showGiftTag(r,who,previous){
-  const title=el("h2","替禮物掛價牌",card);title.className="tag-title";
+  const title=el("h2","",card);title.className="tag-title";title.setAttribute("aria-label","替禮物掛價牌");
+  for(const character of "替禮物掛價牌")el("span",character,title).setAttribute("aria-hidden","true");
+  const flight=el("span","",card);flight.className="tag-flight";flight.setAttribute("aria-hidden","true");
+  flight.innerHTML='<svg viewBox="0 0 120 44" fill="none"><path d="M4 36Q40 4 82 18" stroke="#fff1ca" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4 5"/><g transform="translate(99 23) rotate(33)"><path d="M-7 9L-14-12Q-9-18-5-16Q0-19 4-16Q9-17 12-11L7 9Z" fill="#ffe9b9" stroke="#fff7da" stroke-width="1.2"/><path d="M-4 8L-8-15M1 8L0-16M5 8L7-15" stroke="#d79359" stroke-width="1.15"/><path d="M-7 7L7 7L6 12L-6 12Z" fill="#ba3650"/><path d="M-6 12L6 12L5 15Q0 20-5 15Z" fill="#fff4d3"/></g></svg>';
   const scene=el("div","",card);scene.className="gift-scene";
   const photo=el("img","",scene);photo.src=r.photo;photo.alt="本回合的禮物照片";photo.className="tag-gift-photo";
   for(const animal of ["zaizai","chow"]){
@@ -168,7 +171,7 @@ function showGiftTag(r,who,previous){
     note.className="tag-wait";return;
   }
   const form=el("form","",card);form.className="tag-form";
-  const bow=el("span","",form);bow.className="tag-bow";bow.setAttribute("aria-hidden","true");
+  const bow=el("img","",form);bow.className="tag-bow";bow.alt="";bow.src="art/gift-bow.webp";bow.setAttribute("aria-hidden","true");
   const tag=el("label","我的猜價",form);tag.className="paper-tag";
   const row=el("span","",tag);row.className="tag-amount";
   el("span","NT$",row);

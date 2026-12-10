@@ -30,6 +30,7 @@ adapter = read("solo/adapter.js").replace('"GIFT_IMAGE"', '"' + webp(gift.getval
 app = read("app.js").replace("art/party-reveal.webp", webp((root / "art/party-reveal.webp").read_bytes()))
 sticker_src = '{' + ','.join(f'{pet}:"{webp((root / ("art/peek-" + pet + ".webp")).read_bytes())}"' for pet in ("zaizai", "chow")) + '}'
 app = app.replace('"art/peek-"+animal+".webp"', f'({sticker_src})[animal]')
+app = app.replace("art/gift-bow.webp", webp((root / "art/gift-bow.webp").read_bytes()))
 # Only the isolated document receives a local transport and scoped storage facade.
 script = engine + '\n' + adapter + '\n(function(fetch,sessionStorage){\n' + app + '\n' + read("solo/controls.js") + '\n})(soloRequest, appSession);'
 out = Path(sys.argv[1])
