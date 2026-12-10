@@ -66,7 +66,7 @@ def run(engine,folder):
         assert resumed.get_by_label("玩家名字").count()==0
         reopened_context.close()
         click(host,"選禮物・彩排球友 01")
-        player.get_by_label("我的猜價").fill("480");click(player,"提交猜價")
+        player.get_by_label("我的猜價").fill("480");click(player,"我猜這個價！")
         player.wait_for_function("()=>state.round.submitted.includes(state.who)")
         for page in pages:
             code,data=post(page,{"action":"view"})

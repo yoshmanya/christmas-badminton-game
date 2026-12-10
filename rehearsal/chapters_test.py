@@ -54,8 +54,9 @@ with tempfile.TemporaryDirectory() as tmp:
             guest.reload();chapter(guest,"guess");assert guest.evaluate("state.who")==who
             assert seen_bootstrap_failure
             guest.unroute("**/functions/v1/plate-game",skip_first_bootstrap)
-            guest.get_by_label("我的猜價").fill("450");shot(guest,"guess.png");click(guest,"提交猜價")
+            guest.get_by_label("我的猜價").fill("450");assert guest.get_by_role("button").count()==1;shot(guest,"guess.png");click(guest,"我猜這個價！")
             guest.wait_for_function("()=>state.round.submitted.includes(state.who)")
+            guest.get_by_text("價牌掛好了，等主持揭曉。",exact=True).wait_for()
             click(host,"關閉猜價");host.wait_for_function("()=>state.round.guessClosed")
             assert all(p.evaluate("()=>!('price' in state.round) && !('guesses' in state.round)") for p in (host,guest))
             click(host,"揭曉實付");chapter(guest,"price")
@@ -75,7 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
             click(host,"選下一份禮物");chapter(host,"gifts")
             click(host,"選禮物・栗子");chapter(owner,"guess")
             assert owner.evaluate("state.round.id")!=first_id
-            owner.get_by_label("我的猜價").fill("600");click(owner,"提交猜價")
+            owner.get_by_label("我的猜價").fill("600");click(owner,"我猜這個價！")
             owner.wait_for_function("()=>state.round.submitted.includes(state.who)")
             print("PASS tablet host + two phones; entry/gift/lobby/guess/three reveals; history back/forward, reload identity, hidden correction, projected fields, recovered status and real second-round submission",flush=True)
             browser.close()

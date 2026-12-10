@@ -101,3 +101,21 @@ button:hover{filter:brightness(1.14)}
 .entry-card[data-chapter="guess"] .round-photo{max-height:min(31vh,15rem);width:auto;max-width:100%}
 .entry-card[data-chapter="guess"] label:has(input[type="number"]){background:#fff3d5;border:1px dashed #ac854c;border-radius:.65rem;padding:.7rem 1rem;margin:1rem 0}
 .entry-card details summary{cursor:pointer;padding:.6rem 0}
+
+/* Player's price tag; other chapters retain their existing layout. */
+body:has(.gift-scene){background:#f5f1e8}
+.shell:has(.gift-scene){padding:0 0 2rem}
+.entry-card[data-role="player"][data-chapter="guess"]{padding:0 0 1rem;background:transparent;border:0;box-shadow:none;overflow:visible}
+.entry-card:has(.gift-scene)::before{display:none}
+.gift-scene{position:relative;background:#e8e1d4;border-radius:0 0 1.8rem 1.8rem;overflow:hidden}
+.entry-card .gift-scene img{display:block;width:100%;height:auto;max-height:58svh;object-fit:contain;background:transparent;margin:0;border-radius:0}
+.tag-form{position:relative;display:grid;justify-items:center;margin:-1.55rem 1.1rem 0}
+.entry-card .paper-tag{position:relative;box-sizing:border-box;width:72%;padding:1.6rem 1.2rem .85rem;margin:0 0 1.5rem;background:#ffedbc;border:1px solid #ba9b57;border-radius:.4rem 1.2rem .55rem .55rem;transform:rotate(-3deg);box-shadow:1px 5px 0 #71572d20;font-size:1rem;color:#54401d;text-align:left}
+.paper-tag::before{content:"";position:absolute;right:1.05rem;top:.7rem;width:.53rem;height:.53rem;border-radius:50%;background:#735c38;box-shadow:0 0 0 3px #cfb979}
+.paper-tag::after{content:"";position:absolute;right:1.3rem;bottom:calc(100% - 1rem);height:3.8rem;width:1.25rem;border:2px solid #826641;border-radius:65%;transform:rotate(17deg);transform-origin:bottom}
+.tag-amount{display:flex;align-items:baseline;gap:.55rem}
+.tag-amount>span{white-space:nowrap;flex:none}
+.entry-card .tag-amount input{min-width:0;width:100%;margin:0;padding:.1rem 0;border:0;border-bottom:1px solid #917138;border-radius:0;background:transparent;box-shadow:none;font:700 2.55rem/1.15 system-ui;color:#312817}
+.entry-card .tag-amount input:focus{outline:0;border-bottom:3px solid #265541}
+.entry-card .tag-form button{width:100%;max-width:25rem;min-height:3.35rem;margin:0;background:#204738;color:#fff;border-radius:1rem;font-size:1.18rem}
+.entry-card .tag-wait{margin:1.4rem;text-align:center}

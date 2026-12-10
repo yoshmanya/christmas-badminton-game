@@ -63,7 +63,7 @@ with ExitStack() as stack:
             page.wait_for_function("()=>state.players[state.who].ready")
         host.get_by_role("button",name="選禮物・彩排球友 001").click()
         player.get_by_label("我的猜價").fill("450")
-        player.get_by_role("button",name="提交猜價").click()
+        player.get_by_role("button",name="我猜這個價！").click()
         player.wait_for_function("()=>state.round.submitted.includes(state.who)")
         winner="002"
     else:

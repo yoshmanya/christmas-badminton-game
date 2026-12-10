@@ -154,6 +154,27 @@ function navigateChapter(id){
 }
 window.addEventListener("popstate",()=>{if(state)render();});
 
+function showGiftTag(r,who,previous){
+  const scene=el("div","",card);scene.className="gift-scene";
+  const photo=el("img","",scene);photo.src=r.photo;photo.alt="本回合的禮物照片";
+  if(r.guessClosed || who===r.owner || r.submitted.includes(who)){
+    const note=el("p",who===r.owner?"這是你的禮物，等大家掛好價牌。":r.submitted.includes(who)?"價牌掛好了，等主持揭曉。":"猜價已關閉，等主持揭曉。");
+    note.className="tag-wait";return;
+  }
+  const form=el("form","",card);form.className="tag-form";
+  const tag=el("label","我的猜價",form);tag.className="paper-tag";
+  const row=el("span","",tag);row.className="tag-amount";
+  el("span","NT$",row);
+  const price=el("input","",row);price.type="text";price.inputMode="numeric";price.pattern="[0-9]+";price.required=true;price.placeholder="0";price.setAttribute("aria-label","我的猜價");
+  price.autocomplete="off";
+  if(previous){price.value=previous.field.value;if(previous.focus)price.focus({preventScroll:true});}
+  const submit=el("button","我猜這個價！",form);submit.type="submit";
+  form.onsubmit=async e=>{
+    e.preventDefault();if(submit.disabled)return;
+    submit.disabled=true;
+    try{await api("guess",{price:Number(price.value)});}finally{submit.disabled=false;}
+  };
+}
 function render(){
   const {who,players,round:r,room}=state;
   const isHost=who==="host";
@@ -187,6 +208,10 @@ function render(){
   card.dataset.chapter=screen;
   const name=id=>players[id]?.name || id;
   card.dataset.role=isHost?"host":"player";
+  if(!isHost && screen==="guess"){
+    showGiftTag(r,who,fields.get("我的猜價"));
+    return;
+  }
   el("h2",isHost?"主持平板":({gift:"登記你的禮物",lobby:"球友集合",guess:"替禮物掛價牌",price:"揭曉實付",guesses:"揭曉猜價",result:"盤子王揭曉"}[screen]));
   el("p",eventLabel+"房號 "+room+"　"+(state.paused?"休息一下":"派對進行中"));
   const audioToggle=button(sound?"音效開啟":"音效關閉",async()=>{
@@ -259,9 +284,7 @@ function render(){
         if(r.guessClosed)exceptions.append(button("重新開放猜價",()=>api("open_guesses")));
         else button("關閉猜價",()=>api("close_guesses"));
         if(r.guessClosed)button("揭曉實付",()=>api("price"));
-      } else if(!r.guessClosed && who!==r.owner && !r.submitted.includes(who)){
-        const price=input("我的猜價","number");button("提交猜價",()=>api("guess",{price:price.value===""?null:Number(price.value)}));
-      }else if(!isHost)el("p",who===r.owner?"這是你的禮物，等大家掛好價牌。":r.submitted.includes(who)?"價牌掛好了，等主持揭曉。":"猜價已關閉，等主持揭曉。");
+      }
     }
     if(r.stage===1)el("h3","實付 "+r.price+" 元");
     if(isHost && [1,2].includes(r.stage) && !r.winner){
