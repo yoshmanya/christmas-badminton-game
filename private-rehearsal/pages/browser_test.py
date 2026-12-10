@@ -19,7 +19,8 @@ with sync_playwright() as pw:
         click(page,"驗證席位")
         for attempt in range(3):
             page.wait_for_function("""()=>document.querySelector('#room-code') || document.querySelector('form button:not(:disabled)')""",timeout=100000)
-            if page.locator("#room-code").count():break
+            if page.locator("#room-code").count():
+                page.wait_for_function("()=>typeof api==='function' && typeof window.plateTrialSend==='function'");break
             if attempt==2:raise RuntimeError("Pair failed for "+actor+": "+page.locator(".entry-card p").inner_text())
             click(page,"驗證席位")
         print("paired",actor,flush=True)
@@ -42,7 +43,7 @@ with sync_playwright() as pw:
     for actor in ("P001","P002"):
         page=fresh(390);page.goto(decoded);pair(page,actor)
         if not page.evaluate("sessionStorage.plateTrialRoom"):page.locator("#join-btn").click()
-        page.wait_for_function("()=>!!state?.who")
+        page.wait_for_function("()=>typeof state!=='undefined' && !!state?.who")
         if page.evaluate("state.players[state.who].ready"):
             players.append(page);continue
         page.get_by_label("實付金額").fill("500")
