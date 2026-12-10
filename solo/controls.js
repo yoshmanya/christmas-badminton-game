@@ -1,7 +1,9 @@
 document.querySelector("#entry-fields").hidden=true;
 host.remove();
 hint.textContent="不用填資料，直接替禮物掛上你的價牌。";
-document.querySelector("#join-btn").textContent="開始單人試玩";
+const soloStart=document.querySelector("#join-btn");
+soloStart.textContent="開始單人試玩";
+soloStart.onclick=()=>api("join",{});
 const label=document.querySelector(".eyebrow");
 label.textContent="單人試玩／合成資料";
 const mark=document.createElement("p");

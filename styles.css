@@ -312,3 +312,50 @@ body:has(.gift-scene,.host-columns){
 .scanned-entry:not(.in-game) .entry-fields [hidden]{display:none!important}
 .scanned-entry:not(.in-game) .card-head{justify-content:flex-end;margin-bottom:.3rem}
 .scanned-entry:not(.in-game) .card-head h2{display:none}
+
+/* The entry is a single scene. The live controls float directly on the illustration. */
+body.flat-entry.story-start:not(.in-game){background:#438c69;}
+.flat-entry.story-start:not(.in-game) .shell{
+  position:relative;isolation:isolate;max-width:34rem;width:min(100% - 34px,34rem);min-height:100svh;
+  padding:0 0 max(1rem,env(safe-area-inset-bottom));
+}
+.flat-entry.story-start:not(.in-game) .hero{min-height:62.4svh;padding:11svh 0 0;display:block;position:static}
+.flat-entry.story-start:not(.in-game) .hero-copy{position:relative;z-index:1;text-align:center}
+.flat-entry.story-start:not(.in-game) .hero-copy h1{
+  font-size:clamp(2.04rem,10.7vw,3.25rem);color:#fff2c8;-webkit-text-stroke:.22em #ae2e48;
+  letter-spacing:.035em;text-shadow:0 .11em 0 #87283f,0 .16em .18em #315a4544;
+}
+.flat-entry.story-start:not(.in-game) .hero-copy .eyebrow{
+  background:none;box-shadow:none;color:#fff3c9;font-size:.85rem;
+  text-shadow:0 2px 0 #30634a,0 0 .35rem #346248;margin-bottom:.36rem;
+}
+.flat-entry.story-start:not(.in-game) .hero-copy .eyebrow span{color:#fff0b0}
+.flat-entry.story-start:not(.in-game) .hero .court-art{
+  position:fixed;z-index:-1;top:0;left:50%;transform:translateX(-50%);
+  width:100vw;height:100svh;max-width:none;max-height:none;object-fit:cover;object-position:center 60%;
+  border:0;border-radius:0;box-shadow:none;margin:0;pointer-events:none
+}
+.flat-entry.story-start:not(.in-game) .entry-card{
+  max-width:23.5rem;width:100%;margin:0 auto;padding:.25rem 0 .3rem;
+  border:0;border-radius:0;box-shadow:none;background:transparent;color:#fff5d5;
+}
+.flat-entry.story-start:not(.in-game) .entry-card:before,.flat-entry.story-start:not(.in-game) .card-head{display:none}
+.flat-entry.story-start:not(.in-game) .entry-fields{gap:.3rem;margin:0 0 .7rem}
+.flat-entry.story-start:not(.in-game) .entry-fields label{
+  color:#fff6db;margin-left:.85rem;font-weight:800;font-size:1.02rem;
+  text-shadow:0 2px 1px #265842,0 0 .32rem #265842
+}
+.flat-entry.story-start:not(.in-game) .entry-fields input:not([hidden]){
+  border:.13rem solid #fff3d1;background:#fff6d5;color:#52372a;font-size:1.04rem;
+  min-height:3rem;border-radius:1.2rem;box-shadow:0 .17rem 0 #317751, inset 0 0 0 1px #d8b77e;
+}
+.flat-entry.story-start:not(.in-game) .entry-fields input::placeholder{color:#7a563a;opacity:1}
+.flat-entry.story-start:not(.in-game) #join-btn{min-height:3.25rem;padding:.55rem .8rem;}
+.flat-entry.story-start:not(.in-game) .host-entry{border:1px solid #fff6cc;color:#fff6cc;text-shadow:0 1px 1px #21543e;}
+.flat-entry.story-start:not(.in-game) #entry-hint{font-size:.86rem;color:#fff5d5;text-shadow:0 1px 2px #265842}
+@media(min-width:47rem){
+  .flat-entry.story-start:not(.in-game) .hero .court-art{
+    width:min(100vw,65svh);min-width:28rem;object-position:center top;object-fit:cover;
+    mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)
+  }
+}

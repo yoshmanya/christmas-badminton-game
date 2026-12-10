@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 PREFIX="/christmas-badminton-game/"
 KEY="sb_publishable_loopback_fixture"
-ASSETS={"index.html","game-config.js","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/gift-bow.webp","art/huninn-party.ttf","vendor/qrcode.js"}
+ASSETS={"index.html","game-config.js","app.js","photo.js","styles.css","court.svg","art/party-hero.webp","art/party-entry-full.webp","art/party-reveal.webp","art/peek-zaizai.webp","art/peek-chow.webp","art/gift-bow.webp","art/huninn-party.ttf","vendor/qrcode.js"}
 class Pages(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
@@ -79,8 +79,11 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
             assert guest.locator("#room-code").input_value()==room
             assert guest.locator("#room-code").is_hidden()
             assert guest.locator('label[for="room-code"]').is_hidden()
-            assert guest.get_by_text("房號帶好了",exact=False).is_visible()
             assert guest.get_by_label("玩家名字").is_visible()
+            assert guest.locator(".court-art").evaluate("img=>img.decode().then(()=>img.naturalWidth>0)")
+            assert guest.evaluate("""()=>{const img=document.querySelector('.court-art'),card=document.querySelector('.entry-card');
+                return getComputedStyle(img).position==='fixed' && img.getBoundingClientRect().width>=innerWidth-1 &&
+                  getComputedStyle(card).backgroundColor==='rgba(0, 0, 0, 0)' && card.getBoundingClientRect().top<img.getBoundingClientRect().bottom;}""")
             shot=os.environ.get("PLATE_ENTRY_SHOT")
             if shot:
                 guest.evaluate("document.fonts.ready");guest.screenshot(path=shot,full_page=True,animations="disabled")
