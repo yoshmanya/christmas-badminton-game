@@ -64,10 +64,13 @@ def start_stack(stack,server,folder,password):
 def verify_storage(room,who):
     config=status()
     headers={"apikey":config["SERVICE_ROLE_KEY"],"authorization":"Bearer "+config["SERVICE_ROLE_KEY"]}
-    for kind in ("gift","original"):
+    for kind in ("gift","original","redacted"):
         prefix=f"{room}/{who}/{kind}"
         req=Request(GATEWAY+"/storage/v1/object/list/plate-private",data=json.dumps({"prefix":prefix}).encode(),headers={**headers,"content-type":"application/json"})
         with urlopen(req) as res:rows=json.load(res)
+        if kind!="gift":
+            assert rows==[], "Activity must never store purchase proof"
+            continue
         assert len(rows)==1 and rows[0]["metadata"]["size"]>0
         path="plate-private/"+prefix+"/"+rows[0]["name"]
         with urlopen(Request(GATEWAY+"/storage/v1/object/authenticated/"+path,headers=headers)) as res:assert len(res.read())==rows[0]["metadata"]["size"]
@@ -77,4 +80,4 @@ def verify_storage(room,who):
                 with urlopen(Request(GATEWAY+"/storage/v1/object/"+route+"/"+path,headers={"apikey":anon,"authorization":"Bearer "+anon})):pass
             except HTTPError as error:assert error.code in (400,401,403,404)
             else:raise AssertionError("Private object was readable")
-    print("PASS hosted-style HTTPS entry with real Deno index.ts, CLI publishable key, PostgREST and two private Storage objects; four direct reads denied",flush=True)
+    print("PASS hosted-style HTTPS entry with real Deno index.ts, CLI publishable key, PostgREST and private gift photo only; direct reads denied",flush=True)

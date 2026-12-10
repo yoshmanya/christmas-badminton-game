@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as work:
             friend("把你的禮物和收據放好就行～")
             for page in (p,q):
                 page.get_by_label("實付金額").fill("500")
-                for label,data in (("禮物照片",visual_gift()),("私人購買證明",image("red"))):
+                for label,data in (("禮物照片",visual_gift()),):
                     page.get_by_label(label,exact=True).set_input_files({"name":"sample.png","mimeType":"image/png","buffer":data})
                 choose(page,"登記禮物")
                 page.locator('[data-chapter="lobby"]').wait_for()

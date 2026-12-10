@@ -31,22 +31,24 @@ def private_objects():
     service = status["SERVICE_ROLE_KEY"]
     anon = status["ANON_KEY"]
     # Resolve synthetic fixtures from the isolated database without printing object keys.
-    sql = "select name from storage.objects where bucket_id='plate-private' and split_part(name,'/',3)='original'"
+    sql = "select name from storage.objects where bucket_id='plate-private' and split_part(name,'/',3)='gift'"
     paths = subprocess.check_output(["docker","exec","supabase_db_christmas-badminton-game","psql","-U","postgres","-d","postgres","-Atc",sql],text=True).splitlines()
-    assert len(paths) == 34, len(paths)
+    assert len(paths) >= 13, len(paths)
+    no_receipts = sql.replace("='gift'","in ('original','redacted')")
+    unexpected = subprocess.check_output(["docker","exec","supabase_db_christmas-badminton-game","psql","-U","postgres","-d","postgres","-Atc",no_receipts],text=True).splitlines()
+    assert unexpected == []
     for path in paths:
         url = GATEWAY + "/storage/v1/object/authenticated/plate-private/" + path
         req = Request(url,headers={"apikey":service,"Authorization":"Bearer "+service})
         with urlopen(req) as response:
             with Image.open(BytesIO(response.read())) as im:
-                red, green, blue = im.convert("RGB").getpixel((0,0))
-                assert red>240 and green<12 and blue<12
+                assert im.width>0 and im.height>0
     for suffix in ["authenticated/plate-private/"+paths[0],"public/plate-private/"+paths[0]]:
         req = Request(GATEWAY+"/storage/v1/object/"+suffix,headers={"apikey":anon,"Authorization":"Bearer "+anon})
         try: urlopen(req)
         except HTTPError as err: assert err.code in (400,401,403,404)
         else: raise AssertionError("Unexpected private object access")
-    print("PASS real Storage private originals, stage projections and denied anonymous access")
+    print("PASS real Storage private gift photos only, stage projections and denied anonymous access")
 
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as tmp:

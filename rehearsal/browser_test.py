@@ -67,15 +67,16 @@ def run(browser, include_overpay):
         page.locator("#room-code").fill(room)
         page.get_by_label("玩家名字").fill(name)
         page.locator("#join-btn").click()
-        page.get_by_label("私人購買證明").wait_for()
+        page.get_by_label("禮物照片",exact=True).wait_for()
+        assert page.get_by_label("私人購買證明",exact=True).count()==0
         if not players:
             for width,height in [(360,800),(390,844),(768,1024),(1024,844)]:
                 page.set_viewport_size(dict(width=width,height=height))
-                assert page.get_by_label("私人購買證明").is_visible()
+                assert page.get_by_label("禮物照片",exact=True).is_visible()
                 assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth")
             page.set_viewport_size(dict(width=390,height=844))
         if not players:
-            assert page.locator('input[type=file]:visible').count()==2
+            assert page.locator('input[type=file]:visible').count()==1
             page.evaluate("""()=>window.testPicker=document.querySelector('input[type=file][capture]')""")
             assert request(host,"pause")[0]==200
             page.get_by_text("休息一下",exact=False).wait_for()
@@ -84,7 +85,8 @@ def run(browser, include_overpay):
             page.get_by_text("派對進行中",exact=False).wait_for()
             shot(page,"02-玩家登記.png")
         page.get_by_label("實付金額").fill("500")
-        for label,color in [("禮物照片","green"),("私人購買證明","red")]:
+        assert request(page,"gift",price=500,photo=base64.b64encode(image("green")).decode(),proof=base64.b64encode(image("red")).decode())[0]==400
+        for label,color in [("禮物照片","green")]:
             sample=dict(name="合成.png",mimeType="image/png",buffer=visual_gift() if visual_dir and label=="禮物照片" else image(color))
             if label=="禮物照片":
                 with page.expect_file_chooser() as picker:
@@ -185,15 +187,15 @@ def run(browser, include_overpay):
     for page in [host,*players]:
         r = state(page)["round"]
         assert r["king"] == include_overpay and r["average"] == (450 if include_overpay else 500)
-        assert r["receipt"] is None
+        assert "receipt" not in r
     if visual_dir:
         players[0].locator(".winner-art").wait_for()
         shot(players[0],"04-盤子王揭曉.png",".winner-art")
     replacement = base64.b64encode(image("blue")).decode()
     assert act(host,"receipt",confirm=True,replacement=replacement)[0] == 400
     assert act(players[0],"receipt",confirm=True,replacement=base64.b64encode(image("red")).decode())[0] == 400
-    assert act(players[0],"receipt",confirm=True,replacement=replacement)[0] == 200
-    assert state(players[-1])["round"]["receipt"].startswith("data:image/jpeg;")
+    assert act(players[0],"receipt",confirm=True,replacement=replacement)[0] == 400
+    assert "receipt" not in state(players[-1])["round"]
     players[-1].context.set_offline(True)
     players[-1].get_by_role("status").filter(has_text="已離線").wait_for()
     players[-1].context.set_offline(False)
@@ -230,7 +232,7 @@ def conflict(browser):
     ids=[]
     for page,name in zip([a,b,c],["甲","乙","丙"]):
         ids.append(ok(page,"join",name=name)["who"])
-        ok(page,"gift",price=500,proof=base64.b64encode(image("red")).decode(),photo=base64.b64encode(image("green")).decode())
+        ok(page,"gift",price=500,photo=base64.b64encode(image("green")).decode())
     first=ok(host,"start",id=ids[0])["round"]["id"]
     ok(b,"guess",round_id=first,price=500)
     for action in ["close_guesses","guesses","price","rank","award","average"]:
@@ -282,13 +284,9 @@ if __name__ == "__main__":
                 run(browser,False)
                 conflict(browser)
                 browser.close()
-                originals=list((Path(folder)/"private").glob("*/*/original/*"))
-                assert len(originals)==13
-                for proof in originals:
-                    with Image.open(proof) as im:
-                        red, green, blue = im.convert("RGB").getpixel((0,0))
-                        assert red>240 and green<12 and blue<12
-                print("PASS 13 份合成原始證明私密保存、QR 解碼與四種視窗尺寸",flush=True)
+                assert not list((Path(folder)/"private").glob("*/*/original/*"))
+                assert not list((Path(folder)/"private").glob("*/*/redacted/*"))
+                print("PASS 無收據登記、拒絕收據公開、QR 解碼與四種視窗尺寸",flush=True)
             if os.environ.get("PLATE_16")=="1":
                 subprocess.run([sys.executable,str(ROOT/"rehearsal/large_test.py")],check=True)
         finally:

@@ -8,14 +8,14 @@ const digest=s=>createHash("sha256").update(s).digest("hex");
 const base="/christmas-badminton-game/";
 const fail=(res,status,message)=>{res.writeHead(status,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify({error:message}));};
 async function small(req,max){const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>max)throw Error("size");chunks.push(c);}return Buffer.concat(chunks).toString();}
-const colors={photo:[0,128,0],proof:[255,0,0],replacement:[0,0,255]};
+const colors={photo:[0,128,0]};
 function cleanFixture(value,field){
   if(typeof value!=="string"||value.length>16384)throw Error("fixture");
   const {width,height,data}=jpeg.decode(Buffer.from(value,"base64"),{maxResolutionInMP:.01,maxMemoryUsageInMB:4});
   if(width!==8||height!==8)throw Error("fixture");
   const rgb=colors[field];
   for(let i=0;i<data.length;i++)if(i%4!==3&&Math.abs(data[i]-rgb[i%4])>4)throw Error("fixture");
-  // Only server-generated samples may reach storage, including private proof.
+  // Only server-generated gifts may enter this local rehearsal.
   const raster=Buffer.alloc(8*8*4);for(let i=0;i<raster.length;i++)raster[i]=i%4===3?255:rgb[i%4];
   return Buffer.from(jpeg.encode({width:8,height:8,data:raster},90).data).toString("base64");
 }
@@ -59,8 +59,7 @@ export async function privateEntry(file,port,edge){
     if(Date.now()>=seat.until){seat.until=Date.now()+60000;seat.burst=0;}
     if(++seat.burst>90||++seat.count>3000){fail(res,429,"已達彩排用量");return true;}
     let b;try{b=JSON.parse(await small(req,70000));if(!b||typeof b.action!=="string")throw Error();
-      if(b.action==="gift"){b.photo=cleanFixture(b.photo,"photo");b.proof=cleanFixture(b.proof,"proof");}
-      if(b.action==="receipt")b.replacement=cleanFixture(b.replacement,"replacement");
+      if(b.action==="gift")b.photo=cleanFixture(b.photo,"photo");
     }catch{fail(res,400,"請使用指定的合成圖片");return true;}
     const boot=b.action==="create"||b.action==="join";
     if(boot){

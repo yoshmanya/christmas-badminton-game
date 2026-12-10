@@ -20,7 +20,7 @@ async def run():
             await page.locator("#room-code").fill(room)
             await page.get_by_label("玩家名字").fill("冠芯" if i==0 else f"球友{i:02}")
             await page.locator("#join-btn").click()
-            await page.get_by_label("私人購買證明").wait_for(timeout=60000)
+            await page.get_by_label("禮物照片",exact=True).wait_for(timeout=60000)
             return await page.evaluate("()=>state.who")
         ids=await asyncio.gather(*(join(p,i) for i,p in enumerate(players)))
         assert len(set(ids))==16
@@ -32,8 +32,7 @@ async def run():
             assert code==expected,(action,code,data.get("error"))
             return data
         photo=base64.b64encode(image("green")).decode()
-        proof=base64.b64encode(image("red")).decode()
-        await asyncio.gather(*(request(p,"gift",price=500,photo=photo,proof=proof) for p in players))
+        await asyncio.gather(*(request(p,"gift",price=500,photo=photo) for p in players))
         submitted=0
         snapshots=0
         replay_rejections=0

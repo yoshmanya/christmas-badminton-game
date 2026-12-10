@@ -53,7 +53,7 @@ def run(engine,folder):
             page.get_by_label("玩家名字").fill("合成球友")
             page.locator("#join-btn").click()
             page.get_by_label("實付金額").fill("500")
-            for label,color in [("禮物照片","green"),("私人購買證明","red")]:
+            for label,color in [("禮物照片","green")]:
                 page.get_by_label(label,exact=True).set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":image(color)})
             click(page,"登記禮物")
             page.wait_for_function("()=>state?.players[state.who]?.ready")
@@ -75,11 +75,9 @@ def run(engine,folder):
         click(host,"確認得獎・彩排球友 02");click(host,"揭曉平均與盤子王")
         host.wait_for_function("()=>state.round?.stage===4")
         assert host.evaluate("()=>state.round.king && state.round.average===480")
-        owner.get_by_label("另選已遮蔽收據",exact=True).set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":image("blue")})
-        click(owner,"確認公開遮蔽版本")
-        player.wait_for_function("()=>state?.round?.receipt?.startsWith('data:image/jpeg;')")
-        assert len(list((folder/"data/private").glob("*/*/original/*")))==2
-        assert len(list((folder/"data/private").glob("*/*/redacted/*")))==1
+        assert owner.get_by_label("另選已遮蔽收據",exact=True).count()==0
+        assert not list((folder/"data/private").glob("*/*/original/*"))
+        assert not list((folder/"data/private").glob("*/*/redacted/*"))
         for p in pages:
             assert p.evaluate("()=>!sessionStorage.plateSession && !localStorage.length && !document.cookie")
             assert all(k not in u for k in tokens for u in seen)

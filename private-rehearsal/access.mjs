@@ -70,7 +70,8 @@ export function privateApi(rpc,media){
           }
           if(write.status!==200)return reply(write.status);
         }
-        const view=project(g,actor);
+        // Archived, synthetic-only rehearsal verifier. The event handler never enables this.
+        const view=project(g,actor,{legacyRehearsalReceipt:true});
         return reply(200,media?await media.render(view):view);
       }
       return reply(409);

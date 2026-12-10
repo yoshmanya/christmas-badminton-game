@@ -27,7 +27,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium webkit
           sudo apt-get install -y fonts-noto-cjk
       - name: Check the plate verdict at three boundaries
-        run: node --test rehearsal/verdict.test.mjs
+        run: node --test rehearsal/verdict.test.mjs rehearsal/gift-only.test.mjs solo/projection-test.mjs
       - name: Private game page on Chromium and WebKit (loopback only)
         run: python rehearsal/private_page_test.py
       - name: Verify the QR and guest entry at the Pages project path

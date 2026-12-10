@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
                 from browser_test import image
                 from pages_tls import verify_storage
                 guest.get_by_label("實付金額").fill("500")
-                for label,color in [("禮物照片","green"),("私人購買證明","red")]:
+                for label,color in [("禮物照片","green")]:
                     guest.get_by_label(label,exact=True).set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":image(color)})
                 guest.get_by_role("button",name="登記禮物").click()
                 guest.wait_for_function("()=>state.players[state.who].ready")

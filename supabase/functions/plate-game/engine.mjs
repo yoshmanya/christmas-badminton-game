@@ -141,7 +141,7 @@ export function priceVerdict(actual, guesses){
   // Do not round before deciding: only an actual overpayment counts.
   return {average:sum/count,king:actual*count>sum};
 }
-export function project(g,who){
+export function project(g,who,{legacyRehearsalReceipt=false}={}){
   requireFourActs(g);
   const host=who==="host";
   const out={revealVersion:4,room:g.room,who,open:g.open,paused:g.paused,awards:g.awards,players:Object.fromEntries(Object.entries(g.players).map(([id,p])=>[id,{name:p.name,ready:has(p,"price")}]))};
@@ -164,6 +164,9 @@ export function project(g,who){
   if(r.stage>=2)pub.price=gift.price;
   if(r.stage>=3)Object.assign(pub,{closest:r.closest,feasible:r.feasible,blocked:r.blocked,winner:r.winner});
   if(r.stage===3&&r.duel){const d=r.duel;pub.duel={players:d.players,turn:d.turn,voted:Object.keys(d.votes),victor:d.victor};}
-  if(r.stage===4)Object.assign(pub,priceVerdict(gift.price,Object.values(r.guesses)),{receipt:r.receipt??null});
+  if(r.stage===4){
+    Object.assign(pub,priceVerdict(gift.price,Object.values(r.guesses)));
+    if(legacyRehearsalReceipt)pub.receipt=r.receipt??null;
+  }
   return out;
 }

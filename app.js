@@ -62,7 +62,7 @@ async function api(action, extra={}, quiet=false, hostPass="") {
     const previousRound=state?.round;
     if(data.round&&!previousRound&&statusLine.textContent.startsWith("✓ 禮物已登記"))statusLine.textContent="";
     if(data.round?.media_versions && previousRound){
-      for(const field of ["photo","receipt"]){
+      for(const field of ["photo"]){
         const version=data.round.media_versions[field];
         if(version && !Object.hasOwn(data.round,field) && previousRound.media_versions?.[field]===version){
           data.round[field]=previousRound[field];
@@ -73,7 +73,7 @@ async function api(action, extra={}, quiet=false, hostPass="") {
     if(action==="gift")history.replaceState(null,"",location.pathname+location.search+"#lobby");
     if(sound && previousRound && data.round?.id===previousRound.id && data.round.stage>previousRound.stage)playChime(data.round.stage);
     sessionStorage.room = data.room;
-    if(action!=="view")statusLine.textContent = action==="gift"?"✓ 禮物已登記，等主持人開局！":action==="receipt"?"✓ 遮蔽版購買證明已公開。":"";
+    if(action!=="view")statusLine.textContent = action==="gift"?"✓ 禮物已登記，等主持人開局！":"";
     if (JSON.stringify(data) !== signature) {
       signature = JSON.stringify(data);
       render();
@@ -287,11 +287,11 @@ function render(){
     el("p",state.paused?"中場休息一下～":"等主持人開局，這頁會自動更新。");
     if(state.open)button("修改禮物資料",()=>{statusLine.textContent="";navigateChapter("gift");});
   } else if(screen==="gift"){
-    el("p","各可選 30 MB 內的照片，系統自動轉檔與壓縮。").className="hint";
-    const price=input("實付金額","number"),gift=input("禮物照片","file"),proof=input("私人購買證明","file");
+    el("p","可選 30 MB 內的照片，系統自動轉檔與壓縮。").className="hint";
+    const price=input("實付金額","number"),gift=input("禮物照片","file");
     const register=button("登記禮物",async()=>{
       register.disabled=true;
-      try {await sendPhotos("gift",{price:price.value===""?null:Number(price.value)},[["photo",gift.files[0],"gift"],["proof",proof.files[0],"proof"]]);}
+      try {await sendPhotos("gift",{price:price.value===""?null:Number(price.value)},[["photo",gift.files[0],"gift"]]);}
       finally{register.disabled=false;}
     });
     register.after(statusLine);
@@ -366,11 +366,7 @@ function render(){
       el("h3","得獎者・"+name(r.winner));const displayAverage=r.average===null?"沒有有效猜價":"平均 NT$"+new Intl.NumberFormat("zh-TW",{maximumFractionDigits:2}).format(r.average);const result=el("h3",displayAverage+"・"+(r.king?"盤子王登場！":"安全下莊～"));result.className="reveal-result";
       if(r.king){el("p","請戴上粉紅色盤子，準備迎接盤子羽球賽！");const art=el("img","");art.src="art/party-reveal.webp";art.alt="仔仔戴上淺粉紅龍鳳盤";art.className="winner-art";}
       if(isHost){if(state.order?.length)button("選下一份禮物",()=>navigateChapter("gifts"));}
-      if(who===r.owner){
-        const file=input("另選已遮蔽收據","file");
-        button("確認公開遮蔽版本",()=>sendPhotos("receipt",{confirm:true},[["replacement",file.files[0],"proof"]]));
-      }
-      if(r.receipt)el("img","").src=r.receipt;
+
     }
     if(exceptions && exceptions.childElementCount>1)card.append(exceptions);
   }
@@ -388,7 +384,7 @@ function render(){
       }
     }
     const details=el("details","");el("summary","操作紀錄",details);
-    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",release_avatar:"解除公仔席位",price:"揭曉實付",guesses:"亮出猜價",rank:"公布最近人選",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):l.action==="release_avatar"&&l.id?"・"+(state.avatarSeats?.find(slot=>slot.id===l.id)?.name??l.id):""),details);
+    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",release_avatar:"解除公仔席位",price:"揭曉實付",guesses:"亮出猜價",rank:"公布最近人選",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):l.action==="release_avatar"&&l.id?"・"+(state.avatarSeats?.find(slot=>slot.id===l.id)?.name??l.id):""),details);
   }
   if(hostStage){
     const next=Array.from(card.children).slice(Array.from(card.children).indexOf(hostStage)+1);

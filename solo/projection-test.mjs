@@ -14,10 +14,11 @@ async function send(action,extra={}){
 }
 id=(await send("join")).id;
 await send("guess",{price:500});
-const fields=[["guesses"],["price"],["closest","feasible","blocked","winner"],["average","king","receipt"]];
+const fields=[["guesses"],["price"],["closest","feasible","blocked","winner"],["average","king"]];
 for(let stage=0;stage<=4;stage++){
   const round=stage?await send("next",{stage:stage-1}):await send("view");
   assert.equal(round.stage,stage);
+  assert.equal(Object.hasOwn(round,"receipt"),false);
   for(const [i,keys] of fields.entries())
     for(const key of keys)assert.equal(Object.hasOwn(round,key),i<stage,key+" at stage "+stage);
 }

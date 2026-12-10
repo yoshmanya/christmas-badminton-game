@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 if not phones:shot(p,"entry.png")
                 p.get_by_label("玩家名字").fill(title);p.locator("#join-btn").click();chapter(p,"gift")
                 p.get_by_label("實付金額").fill("500")
-                for label,color in [("禮物照片","green"),("私人購買證明","red")]:
+                for label,color in [("禮物照片","green")]:
                     p.get_by_label(label,exact=True).set_input_files({"name":"sample.png","mimeType":"image/png","buffer":visual_gift() if label=="禮物照片" else image(color)})
                 click(p,"登記禮物");chapter(p,"lobby");phones.append(p)
             owner,guest=phones

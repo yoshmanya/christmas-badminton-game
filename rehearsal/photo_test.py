@@ -72,7 +72,6 @@ def check(browser, profile):
     assert page.get_by_label("實付金額").count(), (errors,page.locator("[role=status]").text_content(),page.locator(".entry-card").text_content(),page.evaluate("()=>JSON.stringify(state)"))
     page.get_by_label("實付金額").evaluate("el=>el.value='500'")
     page.get_by_label("禮物照片",exact=True).set_input_files(fixture("heic"))
-    page.get_by_label("私人購買證明",exact=True).set_input_files(fixture("jpeg",True))
     ids=[]
     def flaky(route):
         body=route.request.post_data_json
