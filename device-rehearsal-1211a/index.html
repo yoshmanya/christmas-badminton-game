@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#183a2c">
+  <title>聖誕猜猜誰是盤子王</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="story-start flat-entry">
+  <main class="shell">
+    <section class="hero" aria-labelledby="party-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span aria-hidden="true">✦</span> 羽球聖誕派對 <span aria-hidden="true">✦</span></p>
+        <h1 id="party-title"><img class="entry-title-lettering" src="art/entry-letter-heading.webp" alt="聖誕猜猜誰是盤子王！"></h1>
+      </div>
+      <img class="court-art" src="art/party-entry-full.webp" width="852" height="1846"
+           alt="" fetchpriority="high">
+    </section>
+    <section class="entry-card">
+      <div class="card-head"><h2>進入派對</h2><span class="invite-badge" hidden>✦ 房號帶好了</span></div>
+      <div class="entry-fields" id="entry-fields">
+        <label for="room-code">房號</label>
+        <input id="room-code" maxlength="12" placeholder="例如 A3D82F" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button id="join-btn" class="main-button"><img class="entry-join-lettering" src="art/entry-letter-join.webp" alt="進派對！"></button>
+      <p class="hint" id="entry-hint"></p>
+    </section>
+  </main>
+  <script src="game-config.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="photo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
