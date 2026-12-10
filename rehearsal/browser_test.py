@@ -113,8 +113,19 @@ def run(browser, include_overpay):
     assert request(host,"start",id=ids[3])[0] == 400
     assert request(host,"resume")[0] == 200
     first = start(3)
-    for page,action,kw in [(players[1],"guess",dict(price=500)),(host,"price",{}),(host,"guesses",{}),(host,"award",dict(id=ids[1])),(host,"average",{})]:
-        assert request(page,action,round_id=first,**kw)[0] == 200
+    assert request(players[1],"guess",round_id=first,price=500)[0]==200
+    # The two independent actors race on the same revision. Only a guess
+    # committed before the close may be included in the published snapshot.
+    raced=host.evaluate("""async ([room,id,guest])=>{
+      const send=async(session,action,extra={})=>(await fetch(PLATE_API,{method:"POST",headers:{"content-type":"application/json","x-game-session":session},body:JSON.stringify({room,round_id:id,action,...extra})})).status;
+      return Promise.all([send(sessionStorage.plateSession,"close_guesses"),send(guest,"guess",{price:700})]);
+    }""",[room,first,players[4].evaluate("sessionStorage.plateSession")])
+    assert raced[0]==200 and raced[1] in (200,400)
+    code,first_act=request(host,"guesses",round_id=first)
+    assert code==200 and (ids[4] in first_act["round"]["guesses"])==(raced[1]==200)
+    assert request(players[4],"guess",round_id=first,price=600)[0]==400
+    for action,extra in [("price",{}),("rank",{}),("award",{"id":ids[1]}),("average",{})]:
+        assert request(host,action,round_id=first,**extra)[0]==200
     current = start(0)
     original_media=state(players[1])["round"]
     assert original_media["photo"].startswith("data:image/jpeg;")
@@ -136,24 +147,28 @@ def run(browser, include_overpay):
     assert act(players[2],"close_guesses")[0] == 400
     host.get_by_text("關閉猜價",exact=True).click()
     host.wait_for_function("()=>state?.round?.guessClosed")
-    assert act(host,"unlock",id=ids[2])[0] == 200
+    assert act(host,"unlock",id=ids[2])[0] == 400
     assert act(players[2],"guess",price=480)[0] == 400
     for page in [host,*players]:
         r = state(page)["round"]
         assert r["guessClosed"] and r["stage"] == 0 and "price" not in r
-    host.get_by_text("例外處理",exact=True).click()
-    host.get_by_text("重新開放猜價",exact=True).click()
-    host.wait_for_function("()=>state?.round?.guessClosed===false")
-    assert act(players[2],"guess",price=480)[0] == 200
-    host.get_by_text("關閉猜價",exact=True).click()
-    host.get_by_text("揭曉實付",exact=True).click()
+    assert act(host,"open_guesses")[0]==400
+    host.get_by_text("亮出所有猜價",exact=True).click()
     host.wait_for_function("()=>state?.round?.stage===1")
     for page in [host,*players]:
-        r = state(page)["round"]
-        assert r["price"] == 500 and "guesses" not in r and "average" not in r
-    assert act(host,"correct",price=500)[0] == 200
-    host.get_by_text("揭曉猜價",exact=True).click()
+        r=state(page)["round"]
+        assert set(r["guesses"])==set(ids[1:1+len(r["guesses"])])
+        assert not {"price","closest","feasible","blocked","duel","winner","average","king","receipt"} & r.keys()
+    for action in ["reopen","open_guesses","unlock"]:
+        assert act(host,action,id=ids[1])[0]==400
+    host.get_by_text("揭曉實付",exact=True).click()
     host.wait_for_function("()=>state?.round?.stage===2")
+    for page in [host,*players]:
+        r=state(page)["round"]
+        assert r["price"]==500 and not {"closest","feasible","blocked","duel","winner","average","king","receipt"} & r.keys()
+    assert act(host,"correct",price=500)[0]==200
+    host.get_by_text("揭曉最接近人選",exact=True).click()
+    host.wait_for_function("()=>state?.round?.stage===3")
     r = state(host)["round"]
     assert set(r["closest"]) == set(ids[2:4]) and "average" not in r
     assert act(players[2],"rps",turn=1,hand="布")[0] == 200
@@ -186,12 +201,12 @@ def run(browser, include_overpay):
     players[-1].get_by_text("得獎者・小林",exact=True).wait_for()
     assert players[-1].locator('[data-chapter="result"]').is_visible()
     assert act(host,"undo")[0] == 200
-    assert state(host)["round"]["stage"] == 2
+    assert state(host)["round"]["stage"] == 3
     assert act(host,"award",id=ids[2])[0] == 200
     assert act(host,"average")[0] == 200
     for owner,winner in [(1,0),(2,4),(4,3)]:
         end = start(owner)
-        for page,action,kw in [(players[winner],"guess",dict(price=500)),(host,"price",{}),(host,"guesses",{}),(host,"award",dict(id=ids[winner])),(host,"average",{})]:
+        for page,action,kw in [(players[winner],"guess",dict(price=500)),(host,"close_guesses",{}),(host,"guesses",{}),(host,"price",{}),(host,"rank",{}),(host,"award",dict(id=ids[winner])),(host,"average",{})]:
             assert request(page,action,round_id=end,**kw)[0] == 200,(owner,winner,action)
     awards = state(host)["awards"]
     assert len(set(awards.values())) == 5 and all(k != v for k,v in awards.items())
@@ -218,15 +233,15 @@ def conflict(browser):
         ok(page,"gift",price=500,proof=base64.b64encode(image("red")).decode(),photo=base64.b64encode(image("green")).decode())
     first=ok(host,"start",id=ids[0])["round"]["id"]
     ok(b,"guess",round_id=first,price=500)
-    for action in ["price","guesses","award","average"]:
+    for action in ["close_guesses","guesses","price","rank","award","average"]:
         ok(host,action,round_id=first,id=ids[1])
     plan=ok(host,"view")["order"]
     assert plan[0]["id"]==ids[2] and plan[0]["risky"]==0
     second=ok(host,"start",id=ids[1])["round"]["id"]
     ok(a,"guess",round_id=second,price=500)
     ok(c,"guess",round_id=second,price=550)
-    ok(host,"price",round_id=second)
-    r=ok(host,"guesses",round_id=second)["round"]
+    for action in ["close_guesses","guesses","price"]:ok(host,action,round_id=second)
+    r=ok(host,"rank",round_id=second)["round"]
     assert r["closest"]==[ids[0]] and r["blocked"]==[ids[0]] and r["feasible"]==[ids[2]]
     assert call(host,"award",room=room,round_id=second,id=ids[2])[0]==400
     host.reload()

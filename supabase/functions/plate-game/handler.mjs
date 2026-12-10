@@ -1,4 +1,4 @@
-import {room,apply,project,uploadAllowed,requireRule,RuleError} from "./engine.mjs";
+import {room,apply,project,requireFourActs,uploadAllowed,requireRule,RuleError} from "./engine.mjs";
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
 const fresh=()=>crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
 const GIFT_MAX=500000, PROOF_MAX=2000000;
@@ -41,6 +41,7 @@ export function handler({store,origin,image,authorizeCreate,authorizeApp}){
         const snapshot=b.action==="create"?null:await store.read(code);
         requireRule(snapshot||b.action==="create","找不到房間");
         const g=snapshot?.state??room(code);
+        requireFourActs(g);
         let who=g.tokens[token], replay=false;
         if(b.action==="create"){who="host";g.tokens[token]=who;}
         else if(b.action==="join"){

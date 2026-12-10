@@ -1,8 +1,8 @@
-import {apply,project,room,RuleError} from "../supabase/functions/plate-game/engine.mjs";
+import {apply,project,room,RuleError,requireFourActs} from "../supabase/functions/plate-game/engine.mjs";
 
 const fields={
   create:[],join:[],view:[],gift:["price"],start:["id"],guess:["round_id","price"],
-  close_guesses:["round_id"],open_guesses:["round_id"],unlock:["round_id","id"],price:["round_id"],guesses:["round_id"],award:["round_id","id","manual"],
+  close_guesses:["round_id"],open_guesses:["round_id"],unlock:["round_id","id"],price:["round_id"],guesses:["round_id"],rank:["round_id"],award:["round_id","id","manual"],
   average:["round_id"],undo:["round_id"],receipt:["round_id","confirm"],pause:[],resume:[],open:[],close:[],
   skip_round:["round_id"],correct:["round_id","price"],reopen:["round_id"],rps:["round_id","turn","hand"]
 };
@@ -50,6 +50,7 @@ export function privateApi(rpc,media){
           g=room("120800");
         }else{
           if(!g)return reply(409);
+          requireFourActs(g);
           if(b.action==="join"){
             if(actor==="host"||!g.open||g.paused||g.started)return reply(403);
             g.players[actor]??={name:"彩排球友 "+actor.slice(1)};

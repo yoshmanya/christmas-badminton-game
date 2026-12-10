@@ -40,7 +40,7 @@ try{
   await Promise.all(keys.slice(2).map((_,j)=>act(j+2,"guess",{price:j===0?500:550})));
   const views=await Promise.all(keys.map(k=>call(k,{action:"view"})));
   for(const v of views){assert.equal(v.round.submitted.length,15);assert.equal(v.round.price,undefined);assert.equal(v.round.guesses,undefined);assert.ok(!JSON.stringify(v).includes("private-original"));}
-  await act(0,"price");await act(0,"guesses");await act(0,"award",{id:actors[2]});
+  await act(0,"close_guesses");await act(0,"guesses");await act(0,"price");await act(0,"rank");await act(0,"award",{id:actors[2]});
   await act(0,"award",{id:actors[2]},400);await act(0,"average");
   assert.equal((await act(1,"receipt",{confirm:true})).round.receipt,"fixture:approved-redaction");
   await act(0,"undo");

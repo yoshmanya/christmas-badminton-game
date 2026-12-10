@@ -13,7 +13,7 @@ test("Verdict uses the unrounded mean and ignores the absence of submissions",()
   assert.deepEqual(priceVerdict(500,[]),{average:null,king:false});
 });
 
-test("The host can lock and reopen guesses without revealing the price",()=>{
+test("The host can freeze guesses before any reveal",()=>{
   const g=room("ABC123");
   g.players={a:{name:"主人",price:500},b:{name:"球友",price:300},c:{name:"球友二",price:800}};
   apply(g,"host",{action:"start",id:"a"});
@@ -29,10 +29,11 @@ test("The host can lock and reopen guesses without revealing the price",()=>{
     assert.deepEqual(r.submitted,["b"]);
     assert(!Object.hasOwn(r,"price"));
   }
-  act("host","open_guesses");
-  assert.equal(project(g,"c").round.guessClosed,false);
-  act("c","guess",{price:500});
-  act("host","price");
-  assert.equal(project(g,"c").round.price,500);
-  assert.throws(()=>act("host","open_guesses"));
+  for(const action of ["open_guesses","reopen","unlock","price","rank","average"])
+    assert.throws(()=>act("host",action,{id:"b"}));
+  act("host","guesses");assert.throws(()=>act("host","reopen"));
+  act("host","price");act("host","rank");act("host","correct",{price:490});
+  assert.equal(project(g,"c").round.stage,3);
+  assert.deepEqual(project(g,"c").round.guesses,{b:450});
+  assert.throws(()=>act("host","reopen"));
 });

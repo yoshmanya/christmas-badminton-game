@@ -71,9 +71,9 @@ def run(engine,folder):
         for page in pages:
             code,data=post(page,{"action":"view"})
             assert code==200 and "price" not in data["round"] and "guesses" not in data["round"]
-        click(host,"關閉猜價");click(host,"揭曉實付");click(host,"揭曉猜價")
+        click(host,"關閉猜價");click(host,"亮出所有猜價");click(host,"揭曉實付");click(host,"揭曉最接近人選")
         click(host,"確認得獎・彩排球友 02");click(host,"揭曉平均與盤子王")
-        host.wait_for_function("()=>state.round?.stage===3")
+        host.wait_for_function("()=>state.round?.stage===4")
         assert host.evaluate("()=>state.round.king && state.round.average===480")
         owner.get_by_label("另選已遮蔽收據",exact=True).set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":image("blue")})
         click(owner,"確認公開遮蔽版本")
@@ -84,7 +84,7 @@ def run(engine,folder):
             assert p.evaluate("()=>!sessionStorage.plateSession && !localStorage.length && !document.cookie")
             assert all(k not in u for k in tokens for u in seen)
         browser.close()
-        print("PASS",engine.name,"private game page, unauthenticated assets and six writes denied, host/player roles, two uploads, 3 stages, actual 500 > mean 480, redacted consent",flush=True)
+        print("PASS",engine.name,"private game page, unauthenticated assets and six writes denied, host/player roles, two uploads, 4 stages, actual 500 > mean 480, redacted consent",flush=True)
     finally:proc.terminate();proc.wait()
 with sync_playwright() as pw:
     for engine in (pw.chromium,pw.webkit):

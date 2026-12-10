@@ -51,6 +51,7 @@ async function api(action, extra={}, quiet=false, hostPass="") {
     }
     if(statusLine.dataset.network==="true"){statusLine.textContent="";delete statusLine.dataset.network;}
     if(data.unchanged || (quiet && invite && data.room!==invite))return;
+    if(data.revealVersion!==4)throw Error("房間版本不同，請使用原本的活動入口");
     if(data.session){sessionStorage.plateSession=data.session;delete data.session;}
     const previousRound=state?.round;
     if(data.round?.media_versions && previousRound){
@@ -82,7 +83,7 @@ let audioContext;
 function playChime(stage){
   if(!audioContext || audioContext.state!=="running")return;
   const start=audioContext.currentTime;
-  for(const [index,note] of [523.25,stage===3?783.99:659.25].entries()){
+  for(const [index,note] of [523.25,stage===4?783.99:659.25].entries()){
     const tone=audioContext.createOscillator(),volume=audioContext.createGain(),t=start+index*.11;
     tone.frequency.value=note;
     volume.gain.setValueAtTime(.001,t);volume.gain.exponentialRampToValueAtTime(.055,t+.012);
@@ -147,7 +148,7 @@ host.onclick=()=>{
 };
 hint.textContent=invite?"房號帶好了，報上名字就出發！":"填房號、報上名字，就能入場～";
 let formKey="",liveKey="";
-const chapters=["guess","price","guesses","result"];
+const chapters=["guess","guesses","price","rank","result"];
 function navigateChapter(id){
   history.pushState({requestedChapter:id,roundId:state?.round?.id??null},"",location.pathname+location.search+"#"+id);
   render();window.scrollTo(0,0);
@@ -188,7 +189,7 @@ function render(){
   // Keep a past reveal only when someone deliberately chose to review it.
   if(r && r.stage>0 && history.state?.roundId===r.id && history.state?.requestedChapter===screen)
     for(let i=1;i<r.stage;i++)allowed.add(chapters[i]);
-  if(isHost && r?.stage===3)allowed.add("gifts");
+  if(isHost && r?.stage===4)allowed.add("gifts");
   if((liveKey && liveKey!==scope)||!allowed.has(screen)){
     screen=live;history.replaceState(null,"",location.pathname+location.search+"#"+live);
   }
@@ -212,7 +213,7 @@ function render(){
     showGiftTag(r,who,fields.get("我的猜價"));
     return;
   }
-  el("h2",isHost?"主持平板":({gift:"登記你的禮物",lobby:"球友集合",guess:"替禮物掛價牌",price:"揭曉實付",guesses:"揭曉猜價",result:"盤子王揭曉"}[screen]));
+  el("h2",isHost?"主持平板":({gift:"登記你的禮物",lobby:"球友集合",guess:"替禮物掛價牌",price:"揭曉實付",guesses:"大家的猜價",rank:"揭曉得主",result:"盤子王揭曉"}[screen]));
   el("p",eventLabel+"房號 "+room+"　"+(state.paused?"休息一下":"派對進行中"));
   const audioToggle=button(sound?"音效開啟":"音效關閉",async()=>{
     if(!sound){audioContext??=new AudioContext();await audioContext.resume();playChime(1);}
@@ -261,18 +262,19 @@ function render(){
     }
   }
   if(r && chapters.includes(screen) && screen!==live){
+    if(screen==="rank")el("h3",r.winner?"得獎者・"+name(r.winner):"最接近・"+r.closest.map(name).join("、"));
     if(screen==="price")el("h3","實付 "+r.price+" 元");
     if(screen==="guesses")for(const [id,v] of Object.entries(r.guesses))el("p",name(id)+" 猜 "+v+" 元");
     button("返回本局",()=>navigateChapter(live));
   }
   if(r && screen===live){
-    const stage=el("p",["現在・猜幾元？","① 叮！實付揭曉","② 誰猜得最準？","③ 盤子飛不飛？"][r.stage]);
+    const stage=el("p",["現在・猜幾元？","① 大家的猜價","② 實付揭曉","③ 誰猜得最準？","④ 盤子飛不飛？"][r.stage]);
     stage.className="round-stage";stage.dataset.stage=String(r.stage);
     el("h3",name(r.owner)+" 的禮物");if(r.stage===0){const giftPhoto=el("img","");giftPhoto.src=r.photo;giftPhoto.alt=name(r.owner)+" 的禮物照片";giftPhoto.className="round-photo";}
     const exceptions=isHost?document.createElement("details"):null;
     if(exceptions){
       el("summary","例外處理",exceptions);
-      if(r.stage<3 && !r.winner)exceptions.append(button("暫略這份禮物",()=>api("skip_round")));
+      if(r.stage<4 && !r.winner)exceptions.append(button("暫略這份禮物",()=>api("skip_round")));
       if(r.winner)exceptions.append(button("撤銷本回合結算",()=>api("undo")));
     }
     if(r.stage===0){
@@ -280,21 +282,22 @@ function render(){
       if(isHost){
         const waiting=Object.keys(players).filter(id=>id!==r.owner&&!r.submitted.includes(id));
         el("p",waiting.length?"尚未提交・"+waiting.map(name).join("、"):"本局猜價已全數收到");
-        for(const id of r.submitted)exceptions.append(button("解鎖・"+name(id),()=>api("unlock",{id})));
-        if(r.guessClosed)exceptions.append(button("重新開放猜價",()=>api("open_guesses")));
-        else button("關閉猜價",()=>api("close_guesses"));
-        if(r.guessClosed)button("揭曉實付",()=>api("price"));
+        if(!r.guessClosed)for(const id of r.submitted)exceptions.append(button("解鎖・"+name(id),()=>api("unlock",{id})));
+        if(!r.guessClosed)button("關閉猜價",()=>api("close_guesses"));
+        if(r.guessClosed)button("亮出所有猜價",()=>api("guesses"));
       }
     }
-    if(r.stage===1)el("h3","實付 "+r.price+" 元");
-    if(isHost && [1,2].includes(r.stage) && !r.winner){
+    if(r.stage===1){
+      for(const [id,v] of Object.entries(r.guesses))el("p",name(id)+" 猜 "+v+" 元");
+      if(isHost)button("揭曉實付",()=>api("price"));
+    }
+    if(r.stage===2)el("h3","實付 "+r.price+" 元").className="price-flip";
+    if(isHost && [2,3].includes(r.stage) && !r.winner){
       const revised=input("修正已揭曉實付","number",exceptions);
       exceptions.append(button("確認修正實付",()=>api("correct",{price:revised.value===""?null:Number(revised.value)})));
-      exceptions.append(button("例外：重開猜價",()=>{if(confirm("實付金額已有人看過，重開後的猜價可能不公平。確定繼續？"))return api("reopen");}));
     }
-    if(r.stage===1 && isHost)button("揭曉猜價",()=>api("guesses"));
-    if(r.stage===2){
-      for(const [id,v] of Object.entries(r.guesses))el("p",name(id)+" 猜 "+v+" 元");
+    if(r.stage===2 && isHost)button("揭曉最接近人選",()=>api("rank"));
+    if(r.stage===3){
       if(!r.winner)el("p",r.closest.length>1?"猜拳決勝・"+r.closest.map(name).join("、"):r.closest.length?"最接近・"+name(r.closest[0]):"沒有符合資格且能完成剩餘配對的人選");
       if(!r.winner && r.blocked?.length)el("p","配對衝突："+r.blocked.map(name).join("、")+" 仍是最接近的合格者。頒給此人會留下只能領自己禮物的玩家。主持人可暫略此回合換順序，或明確手動指定其他合格者。");
       if(r.duel && !r.winner) {
@@ -305,8 +308,8 @@ function render(){
             for(const hand of ["剪刀","石頭","布"])button(hand,()=>api("rps",{hand,turn:r.duel.turn}));
         }
       }
-      if(r.stage===2 && r.winner) { el("h3","得獎者・"+name(r.winner)); if(isHost){button("揭曉平均與盤子王",()=>api("average"));} }
-      if(isHost && r.stage===2 && !r.winner) for(const id of r.feasible){
+      if(r.stage===3 && r.winner) { el("h3","得獎者・"+name(r.winner)); if(isHost){button("揭曉平均與盤子王",()=>api("average"));} }
+      if(isHost && r.stage===3 && !r.winner) for(const id of r.feasible){
         const manual=!r.closest.includes(id) || (r.duel && r.duel.victor!==id);
         const awardButton=button((manual?"手動指定・":"確認得獎・")+name(id),()=>{
           if(!manual || confirm("確定由主持人手動指定 "+name(id)+" 得獎？"))return api("award",{id,manual:!!manual});
@@ -314,7 +317,7 @@ function render(){
         if(manual)exceptions.append(awardButton);
       }
     }
-    if(r.stage===3){
+    if(r.stage===4){
       el("h3","得獎者・"+name(r.winner));const displayAverage=r.average===null?"沒有有效猜價":"平均 NT$"+new Intl.NumberFormat("zh-TW",{maximumFractionDigits:2}).format(r.average);const result=el("h3",displayAverage+"・"+(r.king?"盤子王登場！":"安全下莊～"));result.className="reveal-result";
       if(r.king){el("p","請戴上粉紅色盤子，準備迎接盤子羽球賽！");const art=el("img","");art.src="art/party-reveal.webp";art.alt="仔仔戴上淺粉紅龍鳳盤";art.className="winner-art";}
       if(isHost){if(state.order?.length)button("選下一份禮物",()=>navigateChapter("gifts"));}
@@ -326,10 +329,10 @@ function render(){
     }
     if(exceptions && exceptions.childElementCount>1)card.append(exceptions);
   }
-  if(r && screen===live && r.stage>=2)button(r.stage===2?"回看實付":"回看猜價",()=>navigateChapter(chapters[r.stage-1]));
+  if(r && screen===live && r.stage>=2)button(["","","回看猜價","回看實付","回看得主"][r.stage],()=>navigateChapter(chapters[r.stage-1]));
   if(isHost && screen==="console"){
     const details=el("details","");el("summary","操作紀錄",details);
-    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"揭曉猜價",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
+    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"亮出猜價",rank:"公布最近人選",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
   }
   for(const label of card.querySelectorAll("label")){
     const previous=fields.get(label.firstChild.textContent);

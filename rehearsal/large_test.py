@@ -57,8 +57,12 @@ async def run():
             views=await asyncio.gather(*(request(p,"view") for p in pages))
             snapshots+=len(views)
             assert all(len(s["round"]["submitted"])==15 and "guesses" not in s["round"] and "price" not in s["round"] for s in views)
-            await request(host,"price",round_id=rid)
-            game=await request(host,"guesses",round_id=rid)
+            await request(host,"close_guesses",round_id=rid)
+            one=(await request(host,"guesses",round_id=rid))["round"]
+            assert len(one["guesses"])==15 and not {"price","closest","winner","average","king"} & one.keys()
+            two=(await request(host,"price",round_id=rid))["round"]
+            assert two["price"]==500 and not {"closest","winner","average","king"} & two.keys()
+            game=await request(host,"rank",round_id=rid)
             assert game["round"]["closest"]==[ids[winner]] and len(game["round"]["guesses"])==15
             await request(host,"award",round_id=rid,id=ids[winner])
             await request(host,"award",400,round_id=rid,id=ids[winner])

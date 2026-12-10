@@ -119,3 +119,5 @@ body:has(.gift-scene){background:#f5f1e8}
 .entry-card .tag-amount input:focus{outline:0;border-bottom:3px solid #265541}
 .entry-card .tag-form button{width:100%;max-width:25rem;min-height:3.35rem;margin:0;background:#204738;color:#fff;border-radius:1rem;font-size:1.18rem}
 .entry-card .tag-wait{margin:1.4rem;text-align:center}
+
+@media(prefers-reduced-motion:no-preference){.price-flip{animation:price-flip .32s ease-out}@keyframes price-flip{from{opacity:0;transform:perspective(420px) rotateX(-62deg)}to{opacity:1;transform:none}}}
