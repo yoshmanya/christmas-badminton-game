@@ -1,4 +1,4 @@
-import {room,apply,project,requireFourActs,uploadAllowed,requireRule,RuleError} from "./engine.mjs";
+import {room,apply,project,requireFourActs,uploadAllowed,requireRule,RuleError,avatarList,claimAvatar} from "./engine.mjs";
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
 const fresh=()=>crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
 const GIFT_MAX=500000, PROOF_MAX=2000000;
@@ -26,10 +26,12 @@ export function handler({store,origin,image,authorizeCreate,authorizeApp}){
       const b=JSON.parse(await new Blob(chunks).text());
       requireRule(b&&typeof b==="object","格式錯誤");
       if(b.action==="create" && authorizeCreate && !authorizeCreate(req.headers.get("x-host-pass")))return reply({error:"主持開房通行證無效"},403);
-      const isNew=["create","join"].includes(b.action);
-      const session=isNew?fresh():req.headers.get("x-game-session");
-      requireRule(typeof session==="string"&&/^[0-9a-f]{64}$/.test(session),"請重新加入");
-      const token=await hash(new TextEncoder().encode(session));
+      const isNew=["create","join","claim_avatar"].includes(b.action);
+      const listOnly=b.action==="avatar_list";
+      const session=["create","join"].includes(b.action)?fresh():req.headers.get("x-game-session");
+      const validSession=typeof session==="string"&&/^[0-9a-f]{64}$/.test(session);
+      requireRule(validSession||listOnly,"請重新加入");
+      const token=validSession?await hash(new TextEncoder().encode(session)):null;
       const code=b.action==="create"?fresh().slice(0,6).toUpperCase():b.room;
       requireRule(typeof code==="string"&&/^[0-9A-F]{6}$/.test(code),"無效房號");
       let media=null;
@@ -40,13 +42,18 @@ export function handler({store,origin,image,authorizeCreate,authorizeApp}){
       for(let attempt=0;attempt<32;attempt++){
         const snapshot=b.action==="create"?null:await store.read(code);
         requireRule(snapshot||b.action==="create","找不到房間");
-        const g=snapshot?.state??room(code);
+        const g=snapshot?.state??room(code,b.join_mode);
         requireFourActs(g);
-        let who=g.tokens[token], replay=false;
+        let who=token?g.tokens[token]:undefined, replay=false;
+        if(listOnly)return reply({avatars:avatarList(g),mine:who?g.players[who]?.avatar??null:null,open:g.open&&!g.started&&!g.paused});
         if(b.action==="create"){who="host";g.tokens[token]=who;}
         else if(b.action==="join"){
+          requireRule(!g.avatars,"這一房要選自己的公仔");
           requireRule(g.open&&!g.started&&!g.paused&&typeof b.name==="string"&&b.name.trim().length>0&&b.name.trim().length<=24,"目前無法加入");
           who=crypto.randomUUID();g.players[who]={name:b.name.trim()};g.tokens[token]=who;
+        }else if(b.action==="claim_avatar"){
+          if(who){requireRule(g.players[who]?.avatar===b.avatar_id,"這個分頁已經選了另一隻公仔");replay=true;}
+          else {who=claimAvatar(g,b.avatar_id);g.tokens[token]=who;}
         }else{
           requireRule(who,"請重新加入");
           if(b.action==="view"&&b.known_revision===snapshot.revision)return reply({unchanged:true});

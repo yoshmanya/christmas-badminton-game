@@ -2,7 +2,26 @@ export class RuleError extends Error {}
 export function requireRule(value, message) { if (!value) throw new RuleError(message); }
 const has=(o,k)=>Object.hasOwn(o,k);
 function amount(n) { requireRule(Number.isSafeInteger(n)&&n>=0&&n<=10000000,"請填有效整數金額"); return n; }
-export function room(code) { return {revealVersion:4,room:code,players:{},tokens:{},awards:{},log:[],round:null,open:true,paused:false,started:false}; }
+const demoAliases=["松果","星星","栗子","柚子","鈴鐺","小鹿","雪團","雪球","莓果","可可","小羽","布丁","小柑","奶糖","阿松","豆豆"];
+export function room(code, joinMode) {
+  const g={revealVersion:4,room:code,players:{},tokens:{},awards:{},log:[],round:null,open:true,paused:false,started:false};
+  if(joinMode==="avatar_demo")g.avatars=demoAliases.map((name,i)=>({id:"doll"+(i+1),name}));
+  return g;
+}
+export function avatarList(g){
+  return (g.avatars??[]).map(slot=>({
+    id:slot.id,name:slot.name,taken:Object.values(g.players).some(p=>p.avatar===slot.id)
+  }));
+}
+export function claimAvatar(g,slot){
+  requireRule(g.open&&!g.started&&!g.paused&&Array.isArray(g.avatars),"目前無法選公仔");
+  const entry=g.avatars.find(item=>item.id===slot);
+  requireRule(entry,"找不到這隻公仔");
+  requireRule(!Object.values(g.players).some(p=>p.avatar===slot),"這隻公仔剛被領走了，請重新選擇");
+  const id=crypto.randomUUID();
+  g.players[id]={name:entry.name,avatar:entry.id};
+  return id;
+}
 
 // With exactly one gift per person and the sole forbidden edge being self,
 // two or more remaining gifts always admit a perfect matching (Hall's theorem).
@@ -56,6 +75,12 @@ export function apply(g,who,b,media={}) {
     requireRule(host,"限主持人");
     if(a==="pause"||a==="resume")g.paused=a==="pause";
     else {requireRule(!g.started,"活動已開始");g.open=a==="open";}
+  } else if(a==="release_avatar"){
+    requireRule(host&&g.open&&!g.started&&Array.isArray(g.avatars),"只有主持人能在開局前解除誤選");
+    const player=Object.entries(g.players).find(([,v])=>v.avatar===p);
+    requireRule(player&&!has(player[1],"price"),"已登記禮物，不能解除這個席位");
+    delete g.players[player[0]];
+    for(const [digest,actor] of Object.entries(g.tokens))if(actor===player[0])delete g.tokens[digest];
   } else {
     requireRule(!g.paused,"遊戲已暫停");
     if(a==="gift"){uploadAllowed(g,who,b);Object.assign(g.players[who],{price:amount(b.price),...media});}
@@ -107,7 +132,7 @@ export function apply(g,who,b,media={}) {
       }
     }
   }
-  g.log.push({actor:who,action:a,id:a==="award"?p:undefined,manual:a==="award"&&b.manual===true,at:new Date().toISOString()});
+  g.log.push({actor:who,action:a,id:a==="award"||a==="release_avatar"?p:undefined,manual:a==="award"&&b.manual===true,at:new Date().toISOString()});
 }
 export function priceVerdict(actual, guesses){
   const count=guesses.length;
@@ -120,6 +145,11 @@ export function project(g,who){
   requireFourActs(g);
   const host=who==="host";
   const out={revealVersion:4,room:g.room,who,open:g.open,paused:g.paused,awards:g.awards,players:Object.fromEntries(Object.entries(g.players).map(([id,p])=>[id,{name:p.name,ready:has(p,"price")}]))};
+  if(g.avatars){
+    out.avatarMode=true;
+    if(!host&&g.players[who]?.avatar)out.myAvatar=g.players[who].avatar;
+    if(host)out.avatarSeats=avatarList(g).map(seat=>({...seat,releasable:seat.taken&&!g.started&&g.open&&!Object.values(g.players).some(p=>p.avatar===seat.id&&has(p,"price"))}));
+  }
   if(host){
     out.log=g.log;
     out.order=Object.keys(g.players).filter(p=>!has(g.awards,p)).map(id=>{

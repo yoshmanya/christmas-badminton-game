@@ -1,6 +1,8 @@
 const endpoint=window.PLATE_API || "/api";
 const eventLabel=window.PLATE_RELEASE===true?"活動":"彩排";
-const invite=new URL(location.href).searchParams.get("room");
+const inviteURL=new URL(location.href);
+const invite=inviteURL.searchParams.get("room");
+const dollInvite=Boolean(invite&&inviteURL.searchParams.get("dolls")==="1"&&/^[0-9A-F]{6}$/i.test(invite));
 const roomInput = document.querySelector("#room-code");
 const card = document.querySelector(".entry-card");
 const hint = document.querySelector("#entry-hint");
@@ -13,6 +15,9 @@ let state, busy = false, signature = "", sound = false;
 const statusLine = document.createElement("p");
 card.after(statusLine);
 statusLine.setAttribute("role","status");
+const sidekick=document.createElement("aside");
+sidekick.className="doll-sidekick";sidekick.hidden=true;sidekick.setAttribute("aria-label","你的公仔小助理");
+statusLine.after(sidekick);
 function el(tag, text, parent=card) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -29,7 +34,8 @@ async function api(action, extra={}, quiet=false, hostPass="") {
     if(window.PLATE_PUBLISHABLE_KEY)headers.apikey=window.PLATE_PUBLISHABLE_KEY;
     if(hostPass)headers["x-host-pass"]=hostPass;
     const room=state?.room || roomInput.value.trim().toUpperCase();
-    if(window.PLATE_API && room===sessionStorage.room && !["create","join"].includes(action) && sessionStorage.plateSession)
+    if(action==="claim_avatar")headers["x-game-session"]=dollKey(room);
+    else if(window.PLATE_API && room===sessionStorage.room && !["create","join"].includes(action) && sessionStorage.plateSession)
       headers["x-game-session"]=sessionStorage.plateSession;
     const body=JSON.stringify({room,known_revision:action==="view"?state?.revision:undefined,known_media:state?.round?.media_versions,round_id:targetRound,action,...extra});
     const uploading=Boolean(extra.upload_id);
@@ -54,6 +60,7 @@ async function api(action, extra={}, quiet=false, hostPass="") {
     if(data.revealVersion!==4)throw Error("房間版本不同，請使用原本的活動入口");
     if(data.session){sessionStorage.plateSession=data.session;delete data.session;}
     const previousRound=state?.round;
+    if(data.round&&!previousRound&&statusLine.textContent.startsWith("✓ 禮物已登記"))statusLine.textContent="";
     if(data.round?.media_versions && previousRound){
       for(const field of ["photo","receipt"]){
         const version=data.round.media_versions[field];
@@ -71,11 +78,17 @@ async function api(action, extra={}, quiet=false, hostPass="") {
       signature = JSON.stringify(data);
       render();
     }
-  } catch (e) { if(!quiet){statusLine.dataset.network=String(!e.permanent);statusLine.textContent=navigator.onLine?(e.message||"連線失敗，請重試"):"已離線，請連線後重送";} }
+  } catch (e) {
+    if(dollInvite && action==="view" && e.message==="請重新加入"){
+      sessionStorage.removeItem("room");sessionStorage.removeItem("plateSession");
+      state=undefined;document.body.classList.remove("in-game");void readDollShelf(false);
+    }
+    if(!quiet){statusLine.dataset.network=String(!e.permanent);statusLine.textContent=navigator.onLine?(e.message||"連線失敗，請重試"):"已離線，請連線後重送";}
+  }
   finally { busy=false; }
 }
-function button(label, fn) {
-  const b = el("button",label);
+function button(label, fn, parent=card) {
+  const b = el("button",label,parent);
   b.onclick = async()=>{try {await fn();} catch(e){statusLine.textContent=e.message;}};
   return b;
 }
@@ -150,7 +163,7 @@ if(hostPassInput){
   hostPassInput.autocomplete="off";
   hostPassInput.parentElement.hidden=true;
 }
-host.onclick=()=>{
+const openRoom=(mode)=>{
   if(hostPassInput && !hostPassInput.value){
     hostPassInput.parentElement.hidden=false;
     hostPassInput.focus();
@@ -158,8 +171,13 @@ host.onclick=()=>{
   }
   const pass=hostPassInput?.value || "";
   if(hostPassInput)hostPassInput.value="";
-  return api("create",{},false,pass);
+  return api("create",mode?{join_mode:mode}:{},false,pass);
 };
+host.onclick=()=>openRoom();
+if(!invite){
+  const dollHost=button("開啟公仔彩排房",()=>openRoom("avatar_demo"));
+  dollHost.className="host-entry doll-host";
+}
 hint.textContent="";
 let formKey="",liveKey="";
 const chapters=["guess","guesses","price","rank","result"];
@@ -219,6 +237,7 @@ function render(){
   const key=scope+"/"+screen;
   if(liveKey!==scope)window.scrollTo(0,0);
   liveKey=scope;
+  const keepDollPanel=key===formKey&&card.querySelector("[data-doll-panel]")?.open;
   const fields=new Map();
   if(key===formKey)for(const label of card.querySelectorAll("label")){
     const field=label.querySelector("input");
@@ -232,6 +251,7 @@ function render(){
   card.dataset.chapter=screen;
   const name=id=>players[id]?.name || id;
   card.dataset.role=isHost?"host":"player";
+  renderSidekick(isHost,screen,r);
   if(!isHost && screen==="guess"){
     showGiftTag(r,who,fields.get("我的猜價"));
     return;
@@ -252,6 +272,7 @@ function render(){
   if(isHost && (screen==="console"||(!r && screen==="lobby"))){
     const link=new URL(location.pathname,location.origin);
     link.searchParams.set("room",room);
+    if(state.avatarMode)link.searchParams.set("dolls","1");
     const qr=el("img","");qr.alt=eventLabel+"加入碼";qr.className="join-qr";
     if(window.qrcode){
       const code=qrcode(0,"M");code.addData(link.href);code.make();qr.src=code.createDataURL(5,20);
@@ -355,8 +376,19 @@ function render(){
   }
   if(r && screen===live && r.stage>=2)button(["","","回看猜價","回看實付","回看得主"][r.stage],()=>navigateChapter(chapters[r.stage-1])).classList.add("stage-review");
   if(isHost && screen==="console"){
+    if(state.avatarSeats){
+      const seats=el("details","");seats.dataset.dollPanel="";seats.open=Boolean(keepDollPanel);el("summary","公仔席位",seats);
+      const taken=state.avatarSeats.filter(slot=>slot.taken);
+      el("p",taken.length+"／"+state.avatarSeats.length+" 隻已領取",seats);
+      for(const slot of taken){
+        const line=el("p",slot.name,seats);
+        if(slot.releasable)button("解除・"+slot.name,()=>{
+          if(confirm("確定解除 "+slot.name+" 的公仔席位？"))return api("release_avatar",{id:slot.id});
+        },line);
+      }
+    }
     const details=el("details","");el("summary","操作紀錄",details);
-    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",price:"揭曉實付",guesses:"亮出猜價",rank:"公布最近人選",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):""),details);
+    for(const l of state.log)el("p",(l.at?new Date(l.at).toLocaleTimeString("zh-TW")+"　":"")+(l.actor==="host"?"主持人":name(l.actor))+"・"+({pause:"暫停",resume:"繼續",open:"開放",close:"關閉",close_guesses:"關閉猜價",open_guesses:"開放猜價",gift:"登記禮物",start:"開局",guess:"提交猜價",unlock:"解鎖",release_avatar:"解除公仔席位",price:"揭曉實付",guesses:"亮出猜價",rank:"公布最近人選",average:"揭曉平均",skip_round:"暫略禮物",rps:"出拳",correct:"修正實付",reopen:"重新開放猜價",award:"頒獎",undo:"撤銷",receipt:"公開遮蔽收據"}[l.action])+(l.action==="award"&&l.id?"・"+name(l.id)+(l.manual?"（手動指定）":""):l.action==="release_avatar"&&l.id?"・"+(state.avatarSeats?.find(slot=>slot.id===l.id)?.name??l.id):""),details);
   }
   if(hostStage){
     const next=Array.from(card.children).slice(Array.from(card.children).indexOf(hostStage)+1);
@@ -377,8 +409,88 @@ function render(){
     if(previous){const current=label.querySelector("input");if(current.type!=="file")current.value=previous.field.value;if(previous.focus)current.focus({preventScroll:true});}
   }
 }
+function dollKey(room){
+  const key="plateDollKey:"+room;
+  let value=sessionStorage.getItem(key);
+  if(!value){value=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");sessionStorage.setItem(key,value);}
+  return value;
+}
+const demoFaces=["🎅","🦌","🐱","🐶","🐰","🐻","🦊","🐧","🐥","🦉","🐼","🐨","🐭","🐸","🐯","🐹"];
+function renderSidekick(isHost,screen,r){
+  const avatar=state?.myAvatar;
+  const index=Number(String(avatar??"").replace("doll",""))-1;
+  const face=demoFaces[index],name=state?.players[state.who]?.name;
+  sidekick.hidden=isHost||!face||!name;
+  if(sidekick.hidden)return;
+  const sentence=({
+    gift:"把你的禮物和收據放好就行～",
+    lobby:"準備好啦，等主持人開局！",
+    guess:r?.owner===state.who?"這是你的禮物，先看球友怎麼猜。":r?.submitted.includes(state.who)?"價牌掛好啦，等揭曉！":"想個價格，掛到吊牌上。",
+    guesses:"一起看看大家的猜價！",
+    price:"實付金額翻開啦！",
+    rank:"看看禮物要送給誰～",
+    result:"這一輪完成，等下一份禮物！"
+  })[screen];
+  if(!sentence){sidekick.hidden=true;return;}
+  const current=[avatar,name,sentence].join("/");
+  if(sidekick.dataset.reply===current)return;
+  sidekick.dataset.reply=current;sidekick.replaceChildren();
+  const icon=el("span",face,sidekick);icon.setAttribute("aria-hidden","true");
+  const bubble=el("p","",sidekick);el("strong",name,bubble);
+  el("span",sentence,bubble);
+}
+function renderDollShelf(data){
+  document.body.classList.add("doll-shelf");sidekick.hidden=true;
+  card.replaceChildren();card.dataset.chapter="dolls";delete card.dataset.role;
+  const banner=el("p","公仔彩排・示意圖",card);banner.className="doll-banner";
+  const heading=el("h2","找找你的公仔！",card);heading.className="doll-heading";
+  el("p",data.open?"點有你暱稱的那一隻。":"這場暫時不能入場。",card).className="doll-intro";
+  const grid=el("div","",card);grid.className="doll-grid";
+  function choose(slot,index){
+    grid.hidden=true;
+    const confirmation=el("div","",card);confirmation.className="doll-confirm";
+    const icon=el("span",demoFaces[index],confirmation);icon.setAttribute("aria-hidden","true");
+    el("h3","你是「"+slot.name+"」嗎？",confirmation);
+    const confirmBtn=button("選這隻，進派對！",async()=>{
+      confirmBtn.disabled=true;await api("claim_avatar",{avatar_id:slot.id});
+      if(!state){confirmation.remove();await readDollShelf(false);}
+    },confirmation);
+    confirmBtn.className="doll-claim";
+    button("返回重選",()=>{confirmation.remove();grid.hidden=false;grid.querySelectorAll("button")[index]?.focus();},confirmation);
+    confirmation.querySelector("h3").tabIndex=-1;confirmation.querySelector("h3").focus();
+  }
+  for(const [index,slot] of data.avatars.entries()){
+    const cell=button("",()=>choose(slot,index),grid);cell.className="doll-choice";cell.dataset.slot=slot.id;
+    const face=el("span",demoFaces[index],cell);face.setAttribute("aria-hidden","true");
+    el("strong",slot.name,cell);
+    cell.disabled=slot.taken||!data.open;
+    if(slot.taken)el("small","已領取",cell);
+  }
+}
+let shelfLoading=false;
+async function readDollShelf(clear=true){
+  if(shelfLoading)return;shelfLoading=true;
+  if(clear)statusLine.textContent="";
+  try{
+    const room=invite.toUpperCase();
+    const headers={"Content-Type":"application/json","x-game-session":dollKey(room)};
+    if(window.PLATE_PUBLISHABLE_KEY)headers.apikey=window.PLATE_PUBLISHABLE_KEY;
+    const response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({action:"avatar_list",room})});
+    const result=await response.json();
+    if(!response.ok||!result.avatars?.length)throw Error(result.error||"這一房沒有公仔席位");
+    if(result.mine && !state){await api("claim_avatar",{avatar_id:result.mine});if(state)return;}
+    renderDollShelf(result);
+  }catch(e){
+    document.body.classList.add("doll-shelf");
+    card.replaceChildren();card.dataset.chapter="dolls";delete card.dataset.role;
+    el("h2","暫時找不到公仔",card);
+    button("再試一次",()=>readDollShelf(),card);
+    statusLine.textContent=e.message||"連線失敗，請重試";
+  }finally{shelfLoading=false;}
+}
 const hasSavedRoom=()=>Boolean(sessionStorage.room && (!invite || invite===sessionStorage.room));
 if(hasSavedRoom())api("view");
+else if(dollInvite)void readDollShelf();
 else if(invite && window.PLATE_API==="/functions/v1/plate-game")api("view",{},true);
 setInterval(()=>{if(!document.hidden && (state || (hasSavedRoom() && statusLine.dataset.network==="true")))api("view");},1500);
 window.addEventListener("offline",()=>{statusLine.dataset.network="true";statusLine.textContent="已離線，請連線後重送";});

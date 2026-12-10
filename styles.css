@@ -416,3 +416,46 @@ body.flat-entry.story-start:not(.in-game){background:#438c69;}
 .flat-entry.story-start:not(.in-game) #join-btn .entry-join-lettering{
   background:transparent;border-radius:0;box-shadow:none;
 }
+
+/* Rehearsal-only doll shelf; portraits later replace the synthetic stickers. */
+.doll-shelf.flat-entry:not(.in-game) .shell{padding-top:max(1rem,env(safe-area-inset-top));}
+.doll-shelf.flat-entry:not(.in-game) .hero{min-height:0;padding:0;}
+.doll-shelf.flat-entry:not(.in-game) .hero-copy{display:none;}
+.doll-shelf.flat-entry:not(.in-game) .hero .court-art{opacity:.2;}
+.doll-shelf.flat-entry:not(.in-game) .entry-card[data-chapter="dolls"]{
+  max-width:min(100%,31rem);text-align:center;padding:.25rem .12rem 0;
+}
+.doll-banner{display:inline-block;margin:.2rem 0 .55rem;padding:.25rem .72rem;border-radius:999px;color:#224c38;background:#fff1ca;font-size:.8rem;}
+.entry-card .doll-heading{font:800 clamp(1.65rem,7vw,2.25rem)/1.2 PartyRound,ui-rounded,sans-serif;color:#fff4ce;text-shadow:0 .085em 0 #aa344d;paint-order:stroke fill;-webkit-text-stroke:.105em #a8374f;}
+.doll-intro{margin:.5rem 0 .65rem;color:#fff8df;text-shadow:0 1px 2px #26483b;}
+.doll-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;}
+.doll-grid[hidden]{display:none;}
+.entry-card .doll-choice{
+  display:grid;justify-items:center;align-content:start;gap:.25rem;width:100%;min-width:0;min-height:5.15rem;
+  color:#4b382a;background:transparent;padding:.25rem .1rem;margin:0;text-shadow:none;border:0;box-shadow:none
+}
+.doll-choice span,.doll-confirm>span{
+  display:grid;place-items:center;border-radius:100%;background:radial-gradient(ellipse at 28% 15%,#fffaf0dd,#fff0c8c9);
+  width:clamp(2.62rem,15vw,4.15rem);aspect-ratio:1;border:1px solid #fff9dba0;box-shadow:0 .14rem .6rem #344a3531;
+  font-size:clamp(1.35rem,6vw,1.95rem)
+}
+.doll-choice strong,.doll-choice small{
+  color:#fff5d5;text-shadow:0 1px 2px #1b4631;font-size:.82rem;line-height:1.2
+}
+.doll-choice small{font-size:.67rem}
+.doll-choice:disabled{opacity:.6}
+.doll-confirm{margin:.8rem auto 0;max-width:16rem;display:grid;justify-items:center;gap:.45rem}
+.doll-confirm h3{margin:.32rem 0;color:#fff2cd;text-shadow:0 1px 2px #224e37}
+.doll-confirm .doll-claim{background:linear-gradient(#cf5970,#a43857);border-radius:999px;font-weight:800;font-size:1.12rem}
+.doll-sidekick[hidden]{display:none!important}
+.doll-sidekick{
+  display:flex;align-items:center;gap:.45rem;justify-content:flex-end;
+  margin:.48rem auto .65rem;max-width:34rem;padding:.06rem .22rem;
+  color:#553b2d;font:400 .8rem/1.38 PartyRound,ui-rounded,"PingFang TC",sans-serif
+}
+.doll-sidekick>span{
+  display:grid;place-items:center;flex:none;width:2.25rem;aspect-ratio:1;
+  border-radius:50%;background:#fff3d5dc;border:1px solid #fff8e1;box-shadow:0 .1rem .35rem #25453738;font-size:1.22rem
+}
+.doll-sidekick p{margin:0;padding:.3rem .6rem;border-radius:.7rem;background:#fff5e2e8}
+.doll-sidekick strong{padding-right:.34rem;color:#91314a}
