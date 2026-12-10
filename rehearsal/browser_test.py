@@ -230,8 +230,10 @@ def conflict(browser):
     assert call(host,"award",room=room,round_id=second,id=ids[2])[0]==400
     host.reload()
     host.get_by_text("配對衝突：",exact=False).wait_for()
-    assert host.get_by_text("手動指定・丙",exact=True).is_visible()
+    manual_button=host.get_by_text("手動指定・丙",exact=True)
+    assert manual_button.count()==1 and not manual_button.is_visible()
     host.get_by_text("例外處理",exact=True).click()
+    assert manual_button.is_visible()
     host.get_by_text("暫略這份禮物",exact=True).click()
     host.get_by_text("選禮物・丙",exact=True).wait_for()
     assert ok(host,"view")["awards"]=={ids[0]:ids[1]}

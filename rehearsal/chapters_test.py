@@ -44,7 +44,16 @@ with tempfile.TemporaryDirectory() as tmp:
             click(guest,"修改禮物資料");chapter(guest,"gift");guest.go_back();chapter(guest,"lobby")
             guest.go_forward();chapter(guest,"gift");click(guest,"返回遊戲大廳");chapter(guest,"lobby")
             click(host,"選禮物・松果");chapter(guest,"guess")
-            who=guest.evaluate("state.who");guest.reload();chapter(guest,"guess");assert guest.evaluate("state.who")==who
+            who=guest.evaluate("state.who")
+            seen_bootstrap_failure=[]
+            def skip_first_bootstrap(route):
+                if route.request.method=="POST" and not seen_bootstrap_failure:
+                    seen_bootstrap_failure.append(True);route.abort()
+                else:route.continue_()
+            guest.route("**/functions/v1/plate-game",skip_first_bootstrap)
+            guest.reload();chapter(guest,"guess");assert guest.evaluate("state.who")==who
+            assert seen_bootstrap_failure
+            guest.unroute("**/functions/v1/plate-game",skip_first_bootstrap)
             guest.get_by_label("我的猜價").fill("450");shot(guest,"guess.png");click(guest,"提交猜價")
             guest.wait_for_function("()=>state.round.submitted.includes(state.who)")
             click(host,"關閉猜價");host.wait_for_function("()=>state.round.guessClosed")
@@ -62,6 +71,12 @@ with tempfile.TemporaryDirectory() as tmp:
             guest.context.set_offline(True);guest.get_by_role("status").filter(has_text="已離線").wait_for()
             guest.context.set_offline(False);guest.wait_for_function("()=>!document.querySelector('[role=status]').textContent.includes('離線')")
             click(host,"選下一份禮物");chapter(host,"gifts");click(host,"返回本局");chapter(host,"result")
-            print("PASS tablet host + two phones; entry/gift/lobby/guess/three reveals; history back/forward, reload identity, hidden correction, projected fields and recovered status",flush=True)
+            first_id=host.evaluate("state.round.id")
+            click(host,"選下一份禮物");chapter(host,"gifts")
+            click(host,"選禮物・栗子");chapter(owner,"guess")
+            assert owner.evaluate("state.round.id")!=first_id
+            owner.get_by_label("我的猜價").fill("600");click(owner,"提交猜價")
+            owner.wait_for_function("()=>state.round.submitted.includes(state.who)")
+            print("PASS tablet host + two phones; entry/gift/lobby/guess/three reveals; history back/forward, reload identity, hidden correction, projected fields, recovered status and real second-round submission",flush=True)
             browser.close()
     finally:server.terminate();server.wait()

@@ -310,8 +310,9 @@ function render(){
     if(previous){const current=label.querySelector("input");if(current.type!=="file")current.value=previous.field.value;if(previous.focus)current.focus({preventScroll:true});}
   }
 }
-if(sessionStorage.room && (!invite || invite===sessionStorage.room))api("view");
+const hasSavedRoom=()=>Boolean(sessionStorage.room && (!invite || invite===sessionStorage.room));
+if(hasSavedRoom())api("view");
 else if(invite && window.PLATE_API==="/functions/v1/plate-game")api("view",{},true);
-setInterval(()=>{if(state && !document.hidden)api("view");},1500);
+setInterval(()=>{if(!document.hidden && (state || (hasSavedRoom() && statusLine.dataset.network==="true")))api("view");},1500);
 window.addEventListener("offline",()=>{statusLine.dataset.network="true";statusLine.textContent="已離線，請連線後重送";});
 window.addEventListener("online",()=>api("view"));
