@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>單人試玩｜聖誕猜猜誰是盤子王</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#173b31;color:#ffefd0;font:18px system-ui;min-height:100svh;display:grid;place-items:center}main{width:min(90%,25rem)}h1{font-size:2rem}input,button{width:100%;font:inherit;padding:.85rem;border-radius:1rem;margin:.4rem 0 1rem}button{background:#efd49f;color:#40202a;border:0;font-weight:700}</style>
+<main><p>聖誕猜猜誰是盤子王</p><h1>單手機試玩</h1><p>輸入私人試玩碼，就可以替禮物掛價牌。這一局全是合成資料。</p><form><label>試玩碼<input required type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button>進入試玩</button></form><p role="status"></p></main>
+<script>
+const form=document.querySelector("form"),statusLine=document.querySelector("[role=status]"),btn=document.querySelector("button"),key="solo-dec10-device";
+async function enter(pass){
+ btn.disabled=true;statusLine.textContent="正在驗證…";
+ try{
+  let seat=sessionStorage.getItem(key);
+  if(!seat){seat=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("");sessionStorage.setItem(key,seat);}
+  const r=await fetch("https://ykrfipdvpfvnqyagpgew.supabase.co/functions/v1/plate-solo-dec10",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({seat,pass}),cache:"no-store",credentials:"omit"});
+  if(!r.ok){statusLine.textContent=r.status===403?"請確認試玩碼與使用期限。":"服務暫時無法連線，請重試。";return;}
+  const {game,end}=await r.json();form.reset();document.open();document.write(game);document.close();
+  const cutoff=Date.parse(end);
+  const check=()=>{if(Date.now()>=cutoff)location.reload();};
+  setTimeout(check,Math.max(0,cutoff-Date.now()+50));window.addEventListener("pageshow",check);document.addEventListener("visibilitychange",check);
+ }catch{statusLine.textContent="服務暫時無法連線，請重試。";}finally{btn.disabled=false;}
+}
+form.addEventListener("submit",e=>{e.preventDefault();enter(form.querySelector("input").value.trim());});
+if(sessionStorage.getItem(key))enter();
+</script></html>
