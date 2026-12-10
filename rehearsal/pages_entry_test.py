@@ -87,6 +87,15 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
             assert guest.get_by_role("heading",name="聖誕猜猜誰是盤子王！").is_visible()
             assert guest.get_by_role("button",name="進派對！").is_visible()
             guest.locator(".entry-title-lettering,.entry-join-lettering").evaluate_all("imgs=>Promise.all(imgs.map(i=>i.decode()))")
+            name_field=guest.get_by_label("玩家名字")
+            join_action=guest.get_by_role("button",name="進派對！")
+            for width,height in [(320,640),(390,844),(430,932)]:
+                guest.set_viewport_size({"width":width,"height":height})
+                n,j=name_field.bounding_box(),join_action.bounding_box()
+                assert n["height"]>=44 and j["height"]>=44
+                assert j["width"]<n["width"] and n["width"]<=width*.86
+                assert guest.evaluate("()=>document.documentElement.scrollWidth===innerWidth")
+            guest.set_viewport_size({"width":390,"height":844})
             shot=os.environ.get("PLATE_ENTRY_SHOT")
             if shot:
                 guest.evaluate("document.fonts.ready");guest.screenshot(path=shot,full_page=True,animations="disabled")

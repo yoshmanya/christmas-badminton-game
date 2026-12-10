@@ -370,3 +370,22 @@ body.flat-entry.story-start:not(.in-game){background:#438c69;}
   display:block;margin:auto;width:auto;height:2.3rem;max-width:78%;object-fit:contain;
 }
 .flat-entry.story-start:not(.in-game) #join-btn{min-height:3.5rem;padding:.38rem .8rem}
+
+/* A small name sticker and one short berry button, directly on the picture. */
+.flat-entry.story-start:not(.in-game) .entry-card{max-width:17rem}
+.flat-entry.story-start:not(.in-game) .entry-fields{margin-bottom:.72rem}
+.flat-entry.story-start:not(.in-game) .entry-fields label{margin-left:.43rem}
+.flat-entry.story-start:not(.in-game) .entry-fields label::before{
+  content:"";display:inline-block;width:.38rem;height:.38rem;margin-right:.33rem;
+  border-radius:.12rem;transform:rotate(45deg);background:#ffdf8b;
+  box-shadow:0 1px 0 #2d6d4e;vertical-align:.17em;
+}
+.flat-entry.story-start:not(.in-game) .entry-fields input:not([hidden]){
+  min-height:2.75rem;padding:.45rem .71rem;border-radius:1rem;
+}
+.flat-entry.story-start:not(.in-game) #join-btn{
+  display:block;width:min(74%,12.75rem);min-height:2.95rem;margin:0 auto;padding:.35rem .68rem;
+  background:radial-gradient(ellipse at 32% 4%,#ed7181,transparent 64%),linear-gradient(#d9546c,#ac304e);
+  box-shadow:0 .22rem 0 #892746,0 .36rem .45rem #28563a44;
+}
+.flat-entry.story-start:not(.in-game) .entry-join-lettering{height:1.77rem;max-width:84%;}
