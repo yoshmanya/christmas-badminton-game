@@ -130,7 +130,21 @@ const nameField=input("你的名字","text",document.querySelector("#entry-field
 nameField.setAttribute("aria-label","玩家名字");
 nameField.maxLength=24;
 nameField.placeholder="讓球友認得你～";
-document.querySelector("#join-btn").onclick=()=>api("join",{name:nameField.value});
+const joinBtn=document.querySelector("#join-btn");
+joinBtn.onclick=()=>{
+  if(!roomInput.value.trim()){hint.textContent="先填房號～";roomInput.focus();return;}
+  if(!nameField.value.trim()){hint.textContent="先寫個名字～";nameField.focus();return;}
+  return api("join",{name:nameField.value});
+};
+for(const field of [nameField,roomInput])field.addEventListener("keydown",ev=>{
+  if(ev.key==="Enter"&&!ev.isComposing&&ev.keyCode!==229){ev.preventDefault();joinBtn.click();}
+});
+const scanned=Boolean(window.PLATE_PUBLISHABLE_KEY&&invite&&/^[0-9A-Z]{6}$/i.test(invite));
+if(scanned){
+  document.body.classList.add("scanned-entry");
+  roomInput.hidden=true;document.querySelector('label[for="room-code"]').hidden=true;
+  document.querySelector(".invite-badge").hidden=false;
+}
 const hostPassInput=window.PLATE_PUBLISHABLE_KEY && !invite?input("主持開房通行證","password"):null;
 if(hostPassInput){
   hostPassInput.autocomplete="off";
@@ -146,7 +160,7 @@ host.onclick=()=>{
   if(hostPassInput)hostPassInput.value="";
   return api("create",{},false,pass);
 };
-hint.textContent=invite?"房號帶好了，報上名字就出發！":"填房號、報上名字，就能入場～";
+hint.textContent="";
 let formKey="",liveKey="";
 const chapters=["guess","guesses","price","rank","result"];
 function navigateChapter(id){

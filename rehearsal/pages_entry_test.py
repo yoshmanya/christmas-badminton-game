@@ -77,6 +77,13 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
             guest=page(390);guest.goto(decoded)
             assert guest.get_by_role("button",name="主持人開房").count()==0
             assert guest.locator("#room-code").input_value()==room
+            assert guest.locator("#room-code").is_hidden()
+            assert guest.locator('label[for="room-code"]').is_hidden()
+            assert guest.get_by_text("房號帶好了",exact=False).is_visible()
+            assert guest.get_by_label("玩家名字").is_visible()
+            shot=os.environ.get("PLATE_ENTRY_SHOT")
+            if shot:
+                guest.evaluate("document.fonts.ready");guest.screenshot(path=shot,full_page=True,animations="disabled")
             guest.get_by_label("玩家名字").fill("合成玩家")
             guest.locator("#join-btn").click()
             guest.get_by_label("實付金額").wait_for()
