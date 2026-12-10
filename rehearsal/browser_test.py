@@ -141,6 +141,7 @@ def run(browser, include_overpay):
     for page in [host,*players]:
         r = state(page)["round"]
         assert r["guessClosed"] and r["stage"] == 0 and "price" not in r
+    host.get_by_text("例外處理",exact=True).click()
     host.get_by_text("重新開放猜價",exact=True).click()
     host.wait_for_function("()=>state?.round?.guessClosed===false")
     assert act(players[2],"guess",price=480)[0] == 200
@@ -164,6 +165,7 @@ def run(browser, include_overpay):
     host.wait_for_function("()=>!!state?.round?.winner")
     assert act(host,"award",id=ids[2])[0] == 400
     host.get_by_text("揭曉平均與盤子王",exact=True).click()
+    host.get_by_text("例外處理",exact=True).click()
     host.get_by_text("撤銷本回合結算",exact=True).wait_for()
     for page in [host,*players]:
         r = state(page)["round"]
@@ -229,6 +231,7 @@ def conflict(browser):
     host.reload()
     host.get_by_text("配對衝突：",exact=False).wait_for()
     assert host.get_by_text("手動指定・丙",exact=True).is_visible()
+    host.get_by_text("例外處理",exact=True).click()
     host.get_by_text("暫略這份禮物",exact=True).click()
     host.get_by_text("選禮物・丙",exact=True).wait_for()
     assert ok(host,"view")["awards"]=={ids[0]:ids[1]}

@@ -72,7 +72,9 @@ with ExitStack() as stack:
         winner="001"
     def click(label):host.get_by_role("button",name=label,exact=True).click()
     if not fresh:
+        host.get_by_text("例外處理",exact=True).click()
         click("撤銷本回合結算")
+        host.get_by_text("例外處理",exact=True).click()
         click("例外：重開猜價")
     click("關閉猜價")
     host.wait_for_function("()=>state.round.guessClosed && state.round.stage===0")

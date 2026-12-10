@@ -93,3 +93,11 @@ button:hover{filter:brightness(1.14)}
   .entry-card{max-width:560px;margin:13px auto 0;padding:22px}
   .in-game .hero,.in-game .entry-card{max-width:none}
 }
+
+/* Functional chapter layout; final illustration and typography are pending review. */
+.in-game .hero{display:none}
+.in-game .shell{max-width:46rem;margin:auto}
+.entry-card[data-role="player"]{max-width:34rem;margin:auto}
+.entry-card[data-chapter="guess"] .round-photo{max-height:min(31vh,15rem);width:auto;max-width:100%}
+.entry-card[data-chapter="guess"] label:has(input[type="number"]){background:#fff3d5;border:1px dashed #ac854c;border-radius:.65rem;padding:.7rem 1rem;margin:1rem 0}
+.entry-card details summary{cursor:pointer;padding:.6rem 0}
