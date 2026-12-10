@@ -96,6 +96,12 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1",0
                 assert j["width"]<n["width"] and n["width"]<=width*.86
                 assert guest.evaluate("()=>document.documentElement.scrollWidth===innerWidth")
             guest.set_viewport_size({"width":390,"height":844})
+            assert guest.evaluate("""()=>['#join-btn','#entry-fields input[aria-label="玩家名字"]'].every(sel=>{
+                 const c=getComputedStyle(document.querySelector(sel));
+                 return c.borderTopWidth==="1px" && c.backgroundImage.includes("rgba") && c.borderTopLeftRadius==="999px";
+            })""")
+            assert guest.locator(".entry-join-lettering").evaluate(
+                "img=>getComputedStyle(img).backgroundColor==='rgba(0, 0, 0, 0)'")
             shot=os.environ.get("PLATE_ENTRY_SHOT")
             if shot:
                 guest.evaluate("document.fonts.ready");guest.screenshot(path=shot,full_page=True,animations="disabled")
