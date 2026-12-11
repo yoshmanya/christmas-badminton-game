@@ -1,40 +1,35 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#102d26" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#183a2c">
   <title>聖誕猜猜誰是盤子王</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><div><strong>COURT & CHRISTMAS</strong><small>BADMINTON GIFT EXCHANGE</small></div></div>
-    <span class="season">A LITTLE HOLIDAY COMPETITION</span>
-  </header>
+<body class="story-start flat-entry">
   <main class="shell">
-    <section class="hero">
-      <div class="eyebrow"><span></span> CHRISTMAS SPECIAL · 2026</div>
-      <h1>聖誕猜猜<br><em>誰是盤子王</em></h1>
-      <p class="intro">好禮物值得被猜中，好眼光值得被看見。<br>準備好你的直覺，球場見。</p>
-      <div class="ornament"><span>✳</span><i></i><span>羽球・聖誕・好手氣</span><i></i><span>✳</span></div>
+    <section class="hero" aria-labelledby="party-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span aria-hidden="true">✦</span> 羽球聖誕派對 <span aria-hidden="true">✦</span></p>
+        <h1 id="party-title"><img class="entry-title-lettering" src="art/entry-letter-heading.webp" alt="聖誕猜猜誰是盤子王！"></h1>
+      </div>
+      <img class="court-art" src="art/party-entry-full.webp" width="852" height="1846"
+           alt="" fetchpriority="high">
     </section>
-
     <section class="entry-card">
-      <div class="card-head"><span class="mini-label">WELCOME TO THE GAME</span><span class="live-dot">GAME PORTAL</span></div>
-      <label for="room-code">輸入主持人提供的遊戲代碼</label>
-      <div class="entry-row"><input id="room-code" maxlength="12" placeholder="例如：XMAS26" autocomplete="off" /><button id="join-btn">進入遊戲 <span>↗</span></button></div>
-      <p class="hint" id="entry-hint">目前是網站介面預覽版；完成資料庫連線後即可開放正式加入。</p>
+      <div class="card-head"><h2>進入派對</h2><span class="invite-badge" hidden>✦ 房號帶好了</span></div>
+      <div class="entry-fields" id="entry-fields">
+        <label for="room-code">房號</label>
+        <input id="room-code" maxlength="12" placeholder="例如 A3D82F" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <button id="join-btn" class="main-button"><img class="entry-join-lettering" src="art/entry-letter-join.webp" alt="進派對！"></button>
+      <p class="hint" id="entry-hint"></p>
     </section>
-
-    <section class="feature-grid">
-      <article><span class="feature-icon">01</span><div><b>每人一份禮物</b><p>得過獎也繼續猜，直到最後一份禮物。</p></div></article>
-      <article><span class="feature-icon">02</span><div><b>猜價全員即時同步</b><p>送出後鎖定，未送出者不列入平均。</p></div></article>
-      <article><span class="feature-icon">03</span><div><b>揭曉前價格保密</b><p>實付金額不會提供給玩家或主持人平板。</p></div></article>
-    </section>
-    <footer><span>MADE FOR THE LOVE OF THE GAME</span><span>✦ TAIWAN · 2026</span></footer>
   </main>
+  <script src="game-config.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="photo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
